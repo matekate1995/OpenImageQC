@@ -1,0 +1,12 @@
+OpenImageQC · Stock Image QC 3.0 beta
+
+Русский
+Открой OpenImageQC.html в браузере. В правом верхнем углу можно выбрать RU.
+Демопримеры заменятся твоими фотографиями при первой загрузке.
+Сохрани отчёт до закрытия страницы. Оригиналы останутся на месте.
+Подробная инструкция и запуск отдельной платной проверки через API — README_RU.md.
+
+English
+Open OpenImageQC.html in a browser. The first import replaces the demo.
+Export a report before closing. Original files stay in place.
+For the optional Python app with paid API requests, see README.md.

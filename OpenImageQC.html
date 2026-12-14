@@ -1,0 +1,1464 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob: data:; connect-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <title>OpenImageQC · Local image review</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      :root {
+        --ink: #192522;
+        --muted: #586760;
+        --accent: #165947;
+        --edge: #dce1dc;
+        --bg: #f4f5f1;
+      }
+      body {
+        margin: 0;
+        color: var(--ink);
+        background: var(--bg);
+        font:
+          14px/1.45 -apple-system,
+          BlinkMacSystemFont,
+          "Segoe UI",
+          Arial,
+          sans-serif;
+      }
+      button,
+      select,
+      input {
+        font: inherit;
+        color: inherit;
+      }
+      button,
+      select {
+        cursor: pointer;
+        background: white;
+        border: 1px solid #d5dad5;
+        border-radius: 9px;
+        min-height: 38px;
+        padding: 8px 13px;
+        font-weight: 550;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        transition: background 0.15s;
+      }
+      button:hover,
+      select:hover {
+        background: #edf1ec;
+      }
+      button:disabled,
+      select:disabled {
+        opacity: 0.42;
+        cursor: default;
+      }
+      button:focus-visible,
+      select:focus-visible,
+      input:focus-visible {
+        outline: 3px solid #5997cb;
+        outline-offset: 1px;
+      }
+      svg {
+        width: 18px;
+        height: 18px;
+        display: block;
+        flex-shrink: 0;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.75;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      h1,
+      h2,
+      p {
+        margin: 0;
+      }
+      h1 {
+        font-size: clamp(26px, 2.4vw, 36px);
+        line-height: 1.17;
+        letter-spacing: -0.043em;
+        font-weight: 620;
+      }
+      h2 {
+        font-size: 17px;
+        letter-spacing: -0.025em;
+      }
+      small,
+      .muted {
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .wrap {
+        max-width: 1512px;
+        width: 94%;
+        margin: auto;
+      }
+      header {
+        background: #fff;
+        border-bottom: 1px solid var(--edge);
+      }
+      .row,
+      .between,
+      .actions {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .between {
+        justify-content: space-between;
+      }
+      .actions {
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      header .wrap {
+        height: 70px;
+      }
+      .brand {
+        font-weight: 720;
+        letter-spacing: -1px;
+        font-size: 21px;
+        gap: 9px;
+      }
+      .brand svg {
+        width: 34px;
+        height: 34px;
+        padding: 5px;
+        background: #153e34;
+        border-radius: 11px;
+        color: #c5f8ba;
+        stroke-width: 2;
+      }
+      .privacy {
+        font-size: 13px;
+        font-weight: 500;
+        gap: 6px;
+        color: var(--accent);
+        margin-right: 12px;
+      }
+      .plain {
+        background: transparent;
+        border-color: transparent;
+      }
+      .tiny {
+        min-height: 32px;
+        font-size: 13px;
+        padding: 5px 9px;
+      }
+      .square {
+        padding: 7px;
+        min-height: 34px;
+        min-width: 34px;
+      }
+      .top {
+        margin: 28px 0 20px;
+        gap: 18px;
+        flex-wrap: wrap;
+      }
+      .top p {
+        margin-top: 7px;
+      }
+      .primary {
+        background: var(--accent);
+        color: white;
+        border-color: var(--accent);
+      }
+      .primary:hover {
+        background: #103e34;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1.58fr) minmax(390px, 1fr);
+        gap: 20px;
+        align-items: stretch;
+      }
+      .card,
+      dialog {
+        background: white;
+        border: 1px solid var(--edge);
+        border-radius: 18px;
+        overflow: hidden;
+        box-shadow: 0 2px 3px #18352b04;
+      }
+      .card {
+        min-width: 0;
+      }
+      .strip {
+        padding: 15px 19px;
+      }
+      .file {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        display: block;
+        max-width: 100%;
+        font-size: 15px;
+        font-weight: 600;
+      }
+      .strip > div:first-child,
+      .info {
+        min-width: 0;
+        flex: 1;
+      }
+      #stage {
+        margin: 0 14px;
+        position: relative;
+        background: #e6e9e4;
+        border-radius: 11px;
+        overflow: hidden;
+        height: clamp(300px, 44vh, 600px);
+        display: flex;
+        justify-content: center;
+        align-items: center;
+      }
+      #stage img {
+        width: 100%;
+        height: 100%;
+        display: block;
+        object-fit: contain;
+        cursor: zoom-in;
+      }
+      #stage .square {
+        position: absolute;
+        bottom: 12px;
+        right: 12px;
+        border: 0;
+        background: #142225cc;
+        color: white;
+      }
+      #stage .square:hover {
+        background: #142225;
+      }
+      .inspect {
+        padding: 17px 19px;
+      }
+      .inspect p {
+        margin-top: 7px;
+        color: var(--muted);
+        min-height: 38px;
+        overflow-wrap: anywhere;
+      }
+      .flag {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 12px;
+        font-weight: 590;
+        border-radius: 7px;
+        padding: 4px 8px;
+        white-space: nowrap;
+        background: #e1f4e9;
+        color: #116044;
+      }
+      .flag:before {
+        content: "";
+        border-radius: 50%;
+        width: 6px;
+        height: 6px;
+        background: currentColor;
+      }
+      .REVIEW {
+        background: #fff0d6;
+        color: #894f0a;
+      }
+      .BAD,
+      .ERROR {
+        background: #fce5e2;
+        color: #a23a2d;
+      }
+      #decision {
+        font-size: 13px;
+        padding: 5px 9px;
+        max-width: 52%;
+        min-height: 34px;
+      }
+      .queue {
+        display: flex;
+        flex-direction: column;
+      }
+      .tabs {
+        display: flex;
+        gap: 4px;
+        padding: 0 14px 12px;
+        flex-wrap: wrap;
+      }
+      .tabs button {
+        font-size: 13px;
+        letter-spacing: -0.012em;
+        min-height: 31px;
+        flex: 1;
+        padding: 5px;
+        border: 0;
+        white-space: nowrap;
+        color: var(--muted);
+        background: #f3f5f2;
+      }
+      .tabs button.active {
+        background: #223c34;
+        color: white;
+      }
+      .tabs b {
+        font-size: 12px;
+        font-weight: 500;
+        opacity: 0.85;
+      }
+      .list {
+        height: 0;
+        flex: 1;
+        overflow-y: auto;
+        border-block: 1px solid var(--edge);
+        scrollbar-width: thin;
+      }
+      .item {
+        border-radius: 0;
+        padding: 12px 16px;
+        width: 100%;
+        justify-content: start;
+        text-align: left;
+        border: 0;
+        border-bottom: 1px solid #edf0ec;
+        gap: 12px;
+        font-weight: 400;
+      }
+      .item:last-child {
+        border-bottom: 0;
+      }
+      .item.selected {
+        background: #eff7ef;
+        box-shadow: inset 3px 0 #217157;
+      }
+      .item img,
+      .thumb {
+        width: 64px;
+        height: 48px;
+        object-fit: cover;
+        border-radius: 6px;
+        background: #ecede9;
+        flex-shrink: 0;
+      }
+      .item .file {
+        font-size: 14px;
+        font-weight: 560;
+      }
+      .item small {
+        font-size: 12px;
+        display: block;
+        margin-top: 3px;
+        font-variant-numeric: tabular-nums;
+      }
+      .counter {
+        font-size: 13px;
+        font-variant-numeric: tabular-nums;
+        color: var(--muted);
+      }
+      .foot {
+        padding: 13px 15px;
+        flex-wrap: wrap;
+      }
+      .foot button {
+        color: var(--accent);
+      }
+      #status {
+        padding: 10px 0 0;
+        color: var(--muted);
+        font-size: 13px;
+      }
+      #status:empty {
+        display: none;
+      }
+      footer {
+        padding: 18px 0 25px;
+        flex-wrap: wrap;
+        color: var(--muted);
+        font-size: 13px;
+      }
+      #drop {
+        position: fixed;
+        inset: 10px;
+        display: grid;
+        place-items: center;
+        background: #eff8f2f2;
+        border: 2px dashed var(--accent);
+        border-radius: 18px;
+        font-size: 24px;
+        pointer-events: none;
+        z-index: 5;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      .empty {
+        padding: 36px 22px;
+        text-align: center;
+        color: var(--muted);
+      }
+      .empty svg {
+        margin: 0 auto 15px;
+        width: 36px;
+        height: 36px;
+      }
+      dialog {
+        padding: 23px;
+        width: min(460px, 94vw);
+        color: var(--ink);
+        max-height: 92vh;
+        overflow-y: auto;
+      }
+      dialog::backdrop {
+        background: #0d1e1bbb;
+      }
+      dialog p {
+        margin: 15px 0;
+        color: var(--muted);
+      }
+      dialog label {
+        margin: 18px 0;
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        justify-content: space-between;
+      }
+      dialog label select {
+        max-width: 56%;
+      }
+      input[type="checkbox"] {
+        width: 19px;
+        height: 19px;
+        accent-color: var(--accent);
+      }
+      #zoom {
+        width: 96vw;
+        height: 95vh;
+        background: #101917;
+        padding: 0;
+        border: 0;
+      }
+      #zoom div {
+        overflow: auto;
+        width: 100%;
+        height: 100%;
+        display: grid;
+      }
+      #zoom img {
+        margin: auto;
+        cursor: zoom-out;
+        max-width: none;
+      }
+      #zoom button {
+        position: absolute;
+        top: 10px;
+        right: 15px;
+        z-index: 2;
+      }
+      #zoom img.fit {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        cursor: zoom-in;
+        position: absolute;
+        inset: 0;
+      }
+      progress {
+        width: 100%;
+        height: 7px;
+        accent-color: var(--accent);
+      }
+      #notice {
+        background: #fdf1d9;
+        padding: 12px;
+        border-radius: 8px;
+        margin-bottom: 12px;
+        color: #704513;
+      }
+      @media (max-width: 980px) {
+        .grid {
+          grid-template-columns: 1fr 370px;
+          gap: 12px;
+        }
+        .item {
+          padding: 10px;
+          gap: 8px;
+        }
+        .item img {
+          width: 50px;
+          height: 42px;
+        }
+        .strip,
+        .inspect {
+          padding: 14px;
+        }
+        .wrap {
+          width: 96%;
+        }
+        .strip .counter {
+          display: none;
+        }
+      }
+      @media (max-width: 820px) {
+        .wrap {
+          width: 93%;
+        }
+        .grid {
+          grid-template-columns: 1fr;
+        }
+        .list {
+          height: auto;
+          max-height: 390px;
+          flex: auto;
+        }
+        #stage {
+          height: clamp(220px, 40vh, 470px);
+        }
+        .top {
+          margin: 18px 0 14px;
+        }
+        .privacy {
+          display: none;
+        }
+        header .wrap {
+          height: 58px;
+        }
+        .brand {
+          font-size: 18px;
+        }
+        .top .actions {
+          gap: 6px;
+        }
+        .top button {
+          font-size: 13px;
+          padding: 7px 9px;
+        }
+        .strip {
+          padding: 12px;
+        }
+        #stage {
+          margin: 0 9px;
+        }
+        .inspect {
+          padding: 12px;
+        }
+        .tabs {
+          padding: 0 9px 10px;
+        }
+        .tabs button {
+          font-size: 12px;
+        }
+        .foot {
+          padding: 9px;
+        }
+        .strip .counter {
+          display: block;
+        }
+      }
+      @media (max-width: 450px) {
+        .strip .counter,
+        .item img {
+          display: none;
+        }
+        .brand svg {
+          width: 30px;
+          height: 30px;
+        }
+        .item .file {
+          font-size: 13px;
+        }
+        .flag {
+          font-size: 11px;
+        }
+        .row {
+          gap: 7px;
+        }
+        .foot {
+          gap: 2px;
+        }
+        .tiny {
+          font-size: 12px;
+        }
+        .top .actions svg {
+          display: none;
+        }
+        #decision {
+          max-width: 49%;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="wrap between">
+        <div class="brand row">
+          <svg viewBox="0 0 24 24">
+            <path
+              d="M3 9V5a2 2 0 0 1 2-2h4m6 0h4a2 2 0 0 1 2 2v4m0 6v4a2 2 0 0 1-2 2h-4M9 21H5a2 2 0 0 1-2-2v-4M7.5 12l3 3 6-6"
+            /></svg
+          >OpenImageQC
+        </div>
+        <div class="row">
+          <span class="privacy row" data-icon="lock" data-t="privacy"></span
+          ><button class="tiny" id="lang"></button
+          ><button
+            class="square plain"
+            id="settings"
+            data-icon="settings"
+            data-label="settings"
+          ></button>
+        </div>
+      </div>
+    </header>
+    <main class="wrap">
+      <section class="top between">
+        <div>
+          <h1 data-t="title"></h1>
+          <p class="muted" data-t="sub"></p>
+        </div>
+        <div class="actions">
+          <button id="folder" data-icon="folder" data-t="folder"></button
+          ><button id="pick" class="primary" data-icon="plus" data-t="pick"></button
+          ><button id="export" data-icon="down" data-t="export"></button>
+        </div>
+      </section>
+      <input id="files" type="file" accept=".jpg,.jpeg,.png,.webp,.bmp,.avif" multiple hidden /><input
+        id="directory"
+        type="file"
+        multiple
+        webkitdirectory
+        hidden
+      />
+      <div id="notice" hidden></div>
+      <div class="grid">
+        <section class="card">
+          <div class="strip between">
+            <div><span class="file" id="filename"></span><small id="meta"></small></div>
+            <div class="row">
+              <span class="counter" id="position"></span
+              ><button class="square" id="prev" data-icon="prev" data-label="prev"></button
+              ><button class="square" id="next" data-icon="next" data-label="next"></button>
+            </div>
+          </div>
+          <div id="stage">
+            <div class="empty" id="empty" data-icon="photo"></div>
+            <img id="preview" alt="" hidden /><button
+              class="square"
+              id="larger"
+              data-icon="expand"
+              data-label="zoom"
+            ></button>
+          </div>
+          <div class="inspect">
+            <div class="between">
+              <div id="verdict"></div>
+              <select id="decision" data-label="decision"></select>
+            </div>
+            <p id="reason"></p>
+          </div>
+        </section>
+        <section class="queue card">
+          <div class="strip between">
+            <h2 id="heading"></h2>
+            <button class="tiny plain" id="reset" data-t="reset"></button>
+          </div>
+          <div class="tabs" id="tabs"></div>
+          <div id="list" class="list"></div>
+          <div class="foot between">
+            <span id="summary" class="muted"></span
+            ><button class="plain tiny" id="demo" data-icon="photo" data-t="demo"></button
+            ><button class="tiny" id="stop" data-t="stop" hidden></button>
+          </div>
+        </section>
+      </div>
+      <progress id="progress" hidden></progress>
+      <div id="status" role="status"></div>
+      <footer class="between"><span data-t="hint"></span><span id="threshold"></span></footer>
+    </main>
+    <dialog id="options">
+      <form method="dialog">
+        <div class="between">
+          <h2 data-t="settings"></h2>
+          <button class="square plain" data-icon="close" data-label="close" value="cancel"></button>
+        </div>
+        <label
+          ><span data-t="minimum"></span
+          ><select id="mp">
+            <option value="0">0 MP</option>
+            <option value="1">1 MP</option>
+            <option value="2">2 MP</option>
+            <option value="4" selected>4 MP</option>
+            <option value="6">6 MP</option>
+            <option value="8">8 MP</option>
+            <option value="12">12 MP</option>
+            <option value="20">20 MP</option>
+          </select></label
+        >
+        <label
+          ><span data-t="dups"></span
+          ><select id="sim">
+            <option value="off" data-t="off"></option>
+            <option value="exact" data-t="exact"></option>
+            <option value="near" data-t="near"></option></select
+        ></label>
+        <label><span data-t="tone"></span><input id="tone" type="checkbox" checked /></label>
+        <p data-t="limits"></p>
+        <button class="primary" value="save" data-t="apply"></button>
+      </form>
+    </dialog>
+    <dialog id="downloads">
+      <div class="between">
+        <h2 data-t="export"></h2>
+        <button class="square plain" id="close" data-icon="close" data-label="close"></button>
+      </div>
+      <p data-t="saveHint"></p>
+      <div class="row">
+        <button id="csv" class="primary">CSV</button><button id="json">JSON</button>
+      </div>
+    </dialog>
+    <dialog id="zoom">
+      <button class="square" id="unzoom" data-icon="close" data-label="close"></button>
+      <div><img alt="" id="big" /></div>
+    </dialog>
+    <div id="drop" hidden data-t="drop"></div>
+    <script>
+      "use strict";
+      const $ = (id) => document.getElementById(id);
+      const strings = {
+        title: ["Image review", "Проверка изображений"],
+        sub: [
+          "Drop images here or choose a folder. Originals stay untouched.",
+          "Перетащи изображения сюда или выбери папку. Оригиналы останутся на месте.",
+        ],
+        privacy: ["On this device only", "Только на этом устройстве"],
+        settings: ["Check settings", "Настройки проверки"],
+        pick: ["Add images", "Добавить фото"],
+        folder: ["Open folder", "Открыть папку"],
+        export: ["Export report", "Скачать отчёт"],
+        close: ["Close", "Закрыть"],
+        prev: ["Previous image", "Предыдущее фото"],
+        next: ["Next image", "Следующее фото"],
+        zoom: ["Full screen · click to zoom", "На весь экран · клик для увеличения"],
+        decision: ["Manual decision", "Решение вручную"],
+        reset: ["Clear", "Очистить"],
+        demo: ["Try demo", "Демо"],
+        stop: ["Stop", "Остановить"],
+        minimum: ["Minimum resolution", "Минимальное разрешение"],
+        dups: ["Duplicates", "Дубликаты"],
+        off: ["Off", "Выкл."],
+        exact: ["Identical files", "Одинаковые файлы"],
+        near: ["Identical & similar", "Копии и похожие"],
+        tone: ["Check contrast and exposure", "Проверять контраст и экспозицию"],
+        apply: ["Apply settings", "Применить"],
+        limits: [
+          "Similar images are flagged by a visual fingerprint. Dark scenes and flat graphics can trigger warnings. Anatomy and AI artifacts require manual review or the optional Python app.",
+          "Похожие кадры определяются по визуальному отпечатку. Тёмные сцены и однотонная графика могут вызвать предупреждения. Анатомию и ИИ-артефакты проверяй вручную или в Python-приложении.",
+        ],
+        saveHint: [
+          "Includes all analyzed files, findings and manual decisions, even when filtered. Only the report is saved.",
+          "В отчёт войдут все проверенные файлы, замечания и твои решения независимо от фильтра. Скачается только отчёт.",
+        ],
+        hint: [
+          "← →   Browse images     ·     1   Keep     2   Review     3   Reject",
+          "← →   Листать     ·     1   Принять     2   Проверить     3   Отклонить",
+        ],
+        drop: ["Drop your images", "Отпусти изображения здесь"],
+        sample: ["Demo collection", "Демопримеры"],
+        batch: ["Your images", "Твои файлы"],
+        all: ["All", "Все"],
+        GOOD: ["Pass", "Готово"],
+        REVIEW: ["Review", "Проверить"],
+        BAD: ["Reject", "Брак"],
+        ERROR: ["Error", "Ошибка"],
+        issues: ["Flagged", "Замечания"],
+        errors: ["Errors", "Ошибки"],
+        auto: ["Automatic", "Автооценка"],
+        keep: ["Keep", "Принять"],
+        manual: ["Manual decision", "Ручная оценка"],
+        clean: [
+          "No issues found in the selected technical checks.",
+          "По выбранным техническим критериям замечаний нет.",
+        ],
+        small: ["Below the resolution threshold", "Разрешение ниже порога"],
+        flat: ["Very low contrast", "Очень низкий контраст"],
+        dark: ["Most pixels are near black", "Почти все пиксели чёрные"],
+        light: ["Most pixels are near white", "Почти все пиксели белые"],
+        same: ["Identical file", "Точная копия"],
+        similar: ["Visually similar", "Похожий кадр"],
+        error: [
+          "Cannot decode the file. Check its format or try a fresh copy.",
+          "Файл не читается. Проверь формат или попробуй другую копию.",
+        ],
+        empty: ["Add JPG, PNG, WebP, BMP or AVIF images", "Добавь JPG, PNG, WebP, BMP или AVIF"],
+        none: ["No images match this filter", "По этому фильтру файлов нет"],
+        done: ["Checked", "Проверено"],
+        cancel: ["Stopped", "Остановлено"],
+        wait: ["Checking", "Проверка"],
+        sure: [
+          "Clear these results and manual decisions? Your files will stay in place.",
+          "Очистить результаты и ручные оценки? Исходные файлы останутся на месте.",
+        ],
+        info: ["Local checks only · No anatomy analysis", "Локальная проверка · Без анализа анатомии"],
+        skip: ["Unsupported files skipped", "Пропущено файлов неподдерживаемых форматов"],
+        unavailable: [
+          "Exact matching unavailable in this browser",
+          "В этом браузере сверка точных копий недоступна",
+        ],
+        limit: ["Minimum", "Минимум"],
+        busy: ["Reading test patterns…", "Создаю тестовые примеры…"],
+        changed: ["Manual decision saved for this session", "Решение сохранено до закрытия страницы"],
+        open: ["Click to inspect at full size", "Нажми для просмотра в полном размере"],
+      };
+      const icons = {
+        lock: "M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3 M12 14v3",
+        settings: "M3 7h3m4 0h11M3 17h11m4 0h3 M6 4h4v6H6z M14 14h4v6h-4z",
+        folder: "M3 6a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z M3 10h18",
+        plus: "M12 4v16M4 12h16",
+        down: "M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4",
+        prev: "m15 6-6 6 6 6",
+        next: "m9 6 6 6-6 6",
+        expand: "M4 9V4h5M15 4h5v5M4 15v5h5m6 0h5v-5",
+        photo: "M3 4h18v16H3z M3 16l5-5 5 5 3-3 5 5 M15 8h1v1h-1z",
+        close: "M5 5l14 14M19 5 5 19",
+      };
+      let lang = navigator.language.startsWith("ru") || navigator.language.startsWith("uk") ? 1 : 0;
+      const t = (k) => strings[k][lang];
+      function label(el, text) {
+        el.replaceChildren();
+        if (el.dataset.icon) {
+          const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+          svg.setAttribute("viewBox", "0 0 24 24");
+          svg.setAttribute("aria-hidden", "true");
+          const path = document.createElementNS(svg.namespaceURI, "path");
+          path.setAttribute("d", icons[el.dataset.icon]);
+          svg.append(path);
+          el.append(svg);
+        }
+        if (text) el.append(document.createTextNode(text));
+      }
+      function translate() {
+        document.documentElement.lang = lang ? "ru" : "en";
+        $("lang").textContent = lang ? "EN" : "RU";
+        document.querySelectorAll("[data-t],[data-icon],[data-label]").forEach((el) => {
+          if (el.dataset.t || el.dataset.icon) label(el, el.dataset.t ? t(el.dataset.t) : "");
+          if (el.dataset.label) {
+            el.title = t(el.dataset.label);
+            el.setAttribute("aria-label", el.title);
+          }
+        });
+        $("decision").replaceChildren(
+          ...["auto", "keep", "REVIEW", "BAD"].map(
+            (k, i) => new Option(t(k), ["", "GOOD", "REVIEW", "BAD"][i]),
+          ),
+        );
+      }
+
+      let rows = [],
+        selected = null,
+        filter = "all",
+        demo = false,
+        running = false,
+        stop = false,
+        skipped = 0,
+        previewUrl = "",
+        options = { mp: 4, sim: "near", tone: true };
+      const flags = ["all", "GOOD", "REVIEW", "BAD", "ERROR"];
+      const statusOf = (r) => r.override || r.auto;
+      const visible = () => rows.filter((r) => filter === "all" || statusOf(r) === filter);
+      function canvas(w, h) {
+        const c = document.createElement("canvas");
+        c.width = w;
+        c.height = h;
+        return c;
+      }
+      async function inspect(file) {
+        const r = {
+          file,
+          name: file.webkitRelativePath || file.name,
+          bytes: file.size,
+          override: "",
+          issues: [],
+          auto: "ERROR",
+          w: 0,
+          h: 0,
+        };
+        let bitmap;
+        try {
+          bitmap = await createImageBitmap(file);
+          r.w = bitmap.width;
+          r.h = bitmap.height;
+          const c = canvas(160, 120),
+            ctx = c.getContext("2d", { willReadFrequently: true });
+          ctx.fillStyle = "#ccc";
+          ctx.fillRect(0, 0, 160, 120);
+          const scale = Math.max(160 / r.w, 120 / r.h);
+          ctx.drawImage(
+            bitmap,
+            (160 - r.w * scale) / 2,
+            (120 - r.h * scale) / 2,
+            r.w * scale,
+            r.h * scale,
+          );
+          r.thumb = c.toDataURL("image/jpeg", 0.78);
+          const p = canvas(96, 96),
+            g = p.getContext("2d", { willReadFrequently: true });
+          g.fillStyle = "#ccc";
+          g.fillRect(0, 0, 96, 96);
+          g.imageSmoothingQuality = "high";
+          g.drawImage(bitmap, 0, 0, 96, 96);
+          bitmap.close();
+          bitmap = null;
+          const data = g.getImageData(0, 0, 96, 96).data;
+          let sum = 0,
+            squares = 0,
+            black = 0,
+            white = 0;
+          for (let i = 0; i < data.length; i += 4) {
+            const y = 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2];
+            sum += y;
+            squares += y * y;
+            black += y < 10;
+            white += y > 245;
+          }
+          const n = data.length / 4;
+          r.sd = Math.sqrt(Math.max(0, squares / n - (sum / n) ** 2));
+          r.dark = black / n;
+          r.light = white / n;
+          const mini = canvas(9, 8).getContext("2d");
+          mini.imageSmoothingQuality = "high";
+          mini.drawImage(p, 0, 0, 9, 8);
+          const px = mini.getImageData(0, 0, 9, 8).data;
+          const l = (i) => px[i * 4] + px[i * 4 + 1] * 2 + px[i * 4 + 2];
+          r.hash = 0n;
+          for (let i = 0; i < 72; i++)
+            if (i % 9 !== 8) r.hash = (r.hash << 1n) | BigInt(l(i) > l(i + 1));
+          if (globalThis.crypto?.subtle) {
+            const sha = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
+            r.digest = Array.from(new Uint8Array(sha), (v) => v.toString(16).padStart(2, "0")).join("");
+          }
+          r.auto = "GOOD";
+        } catch {
+          r.auto = "ERROR";
+          r.issues = ["error"];
+        } finally {
+          bitmap?.close();
+        }
+        return r;
+      }
+      function similar(a, b) {
+        if (a.sd < 5 || b.sd < 5 || Math.abs(Math.log(a.w / a.h / (b.w / b.h))) > 0.12) return false;
+        let bits = a.hash ^ b.hash;
+        for (let i = 0; i < 4; i++) {
+          if (!bits) return true;
+          bits &= bits - 1n;
+        }
+        return false;
+      }
+      function classify(r, i) {
+        if (r.auto === "ERROR") return;
+        r.issues = [];
+        r.match = "";
+        if (r.w * r.h < options.mp * 1e6) r.issues.push("small");
+        if (options.tone) {
+          if (r.sd < 5) r.issues.push("flat");
+          if (r.dark > 0.9) r.issues.push("dark");
+          if (r.light > 0.9) r.issues.push("light");
+        }
+        if (options.sim !== "off") {
+          let near;
+          for (let j = 0; j < i; j++) {
+            const prev = rows[j];
+            if (prev.auto === "ERROR") continue;
+            if (r.digest && r.digest === prev.digest) {
+              r.issues.push("same");
+              r.match = prev.name;
+              break;
+            }
+            if (options.sim === "near" && !near && similar(r, prev)) near = prev;
+          }
+          if (near && !r.match) {
+            r.issues.push("similar");
+            r.match = near.name;
+          }
+        }
+        r.auto = r.issues.length ? "REVIEW" : "GOOD";
+      }
+      const reason = (r) =>
+        r.issues.length
+          ? r.issues
+              .map(
+                (k) =>
+                  t(k) +
+                  (["same", "similar"].includes(k)
+                    ? " · " + r.match
+                    : k === "small"
+                      ? " (" + options.mp + " MP)"
+                      : ""),
+              )
+              .join("  /  ")
+          : t("clean");
+      function node(tag, cls = "", txt = "") {
+        const e = document.createElement(tag);
+        e.className = cls;
+        e.textContent = txt;
+        return e;
+      }
+      function badge(r) {
+        const s = statusOf(r),
+          b = node("span", "flag " + s, t(s));
+        if (r.override) b.title = t("manual");
+        return b;
+      }
+      function preview() {
+        const v = visible(),
+          r = selected,
+          idx = v.indexOf(r);
+        $("filename").textContent = r ? r.name : t("title");
+        $("filename").title = r?.name || "";
+        $("meta").textContent = r
+          ? (r.w ? r.w + " × " + r.h + "   ·   " + ((r.w * r.h) / 1e6).toFixed(2) + " MP   ·   " : "") +
+            (r.bytes / 1024 / 1024).toFixed(2) +
+            " MB"
+          : t("info");
+        $("position").textContent = v.length ? idx + 1 + " / " + v.length : "";
+        $("prev").disabled = idx <= 0;
+        $("next").disabled = idx < 0 || idx === v.length - 1;
+        const valid = !!r && r.auto !== "ERROR";
+        if (previewUrl) {
+          URL.revokeObjectURL(previewUrl);
+          previewUrl = "";
+        }
+        $("preview").hidden = $("larger").hidden = !valid;
+        $("empty").hidden = valid;
+        if (valid) {
+          previewUrl = URL.createObjectURL(r.file);
+          $("preview").src = previewUrl;
+          $("preview").alt = r.name;
+          $("preview").title = t("open");
+        } else {
+          $("preview").removeAttribute("src");
+          label($("empty"), r ? t("error") : t(rows.length ? "none" : "empty"));
+        }
+        $("decision").disabled = !valid;
+        $("decision").value = r?.override || "";
+        $("verdict").replaceChildren(r ? badge(r) : node("small", "", t("info")));
+        $("reason").textContent = r ? reason(r) : t("info");
+      }
+      function render(scroll = false) {
+        const v = visible();
+        if (!v.includes(selected)) selected = v[0] || null;
+        $("heading").textContent = t(demo ? "sample" : "batch") + " · " + rows.length;
+        $("tabs").replaceChildren();
+        for (const k of flags) {
+          const count = k === "all" ? rows.length : rows.filter((r) => statusOf(r) === k).length;
+          if ((k === "ERROR" || k === "BAD") && !count && filter !== k) continue;
+          const b = node("button", filter === k ? "active" : "", t(k));
+          b.append(node("b", "", String(count)));
+          b.setAttribute("aria-pressed", String(filter === k));
+          b.onclick = () => {
+            filter = k;
+            render(true);
+          };
+          $("tabs").append(b);
+        }
+        const fragment = document.createDocumentFragment();
+        for (const r of v) {
+          const b = node("button", "item" + (r === selected ? " selected" : ""));
+          b.setAttribute("aria-pressed", String(r === selected));
+          const img = node(r.thumb ? "img" : "span", "thumb");
+          if (r.thumb) {
+            img.alt = "";
+            img.src = r.thumb;
+            img.loading = "lazy";
+          }
+          const info = node("span", "info");
+          info.append(
+            node("span", "file", r.name),
+            node(
+              "small",
+              "",
+              r.w ? r.w + " × " + r.h + "  ·  " + ((r.w * r.h) / 1e6).toFixed(1) + " MP" : "—",
+            ),
+          );
+          b.append(img, info, badge(r));
+          b.title = r.name + " — " + reason(r);
+          b.onclick = () => selectRow(r);
+          fragment.append(b);
+        }
+        if (!v.length) fragment.append(node("div", "empty", t(rows.length ? "none" : "empty")));
+        $("list").replaceChildren(fragment);
+        if (scroll) $("list").querySelector(".selected")?.scrollIntoView({ block: "nearest" });
+        $("summary").textContent = t("issues") + " · " + rows.filter((r) => r.auto !== "GOOD").length;
+        $("threshold").textContent = t("limit") + " " + options.mp + " MP   ·   " + t("info");
+        $("export").disabled = !rows.length || running;
+        $("reset").disabled = !rows.length || running;
+        for (const id of ["pick", "folder", "settings", "demo"]) $(id).disabled = running;
+        $("demo").hidden = running || demo;
+        $("stop").hidden = !running;
+        const notes = [];
+        if (skipped) notes.push(t("skip") + " · " + skipped);
+        if (!globalThis.crypto?.subtle && options.sim !== "off") notes.push(t("unavailable"));
+        $("notice").textContent = notes.join(" · ");
+        $("notice").hidden = !notes.length;
+        preview();
+      }
+      function selectRow(r) {
+        if (!r) return;
+        selected = r;
+        const list = $("list"),
+          old = list.querySelector(".selected"),
+          b = list.children[visible().indexOf(r)];
+        if (old) {
+          old.classList.remove("selected");
+          old.setAttribute("aria-pressed", "false");
+        }
+        if (b) {
+          b.classList.add("selected");
+          b.setAttribute("aria-pressed", "true");
+          b.scrollIntoView({ block: "nearest" });
+        }
+        preview();
+      }
+      function step(n) {
+        const v = visible();
+        selectRow(v[v.indexOf(selected) + n]);
+      }
+      function decide(val) {
+        if (!selected || selected.auto === "ERROR") return;
+        const prev = visible().indexOf(selected);
+        selected.override = val;
+        if (!visible().includes(selected)) selected = visible()[prev] || visible().at(-1) || null;
+        render(true);
+        $("status").textContent = t("changed");
+      }
+      function reset() {
+        if (rows.length && !demo && !confirm(t("sure"))) return false;
+        rows = [];
+        demo = false;
+        selected = null;
+        skipped = 0;
+        filter = "all";
+        $("status").textContent = "";
+        render();
+        return true;
+      }
+      async function scan(input, isDemo = false) {
+        if (running) return;
+        const files = Array.from(input).filter((f) => /\.(jpe?g|png|bmp|webp|avif)$/i.test(f.name));
+        skipped = input.length - files.length;
+        if (!files.length) {
+          render();
+          return;
+        }
+        if (demo !== isDemo) {
+          rows = [];
+          selected = null;
+        }
+        demo = isDemo;
+        filter = "all";
+        running = true;
+        stop = false;
+        const progress = $("progress");
+        progress.hidden = false;
+        progress.max = files.length;
+        progress.value = 0;
+        render();
+        let last = 0;
+        try {
+          for (const file of files) {
+            if (stop) break;
+            const r = await inspect(file);
+            classify(r, rows.length);
+            rows.push(r);
+            progress.value++;
+            $("status").textContent = t("wait") + " " + progress.value + " / " + files.length;
+            if (performance.now() - last > 700 && !$("zoom").open) {
+              render();
+              last = performance.now();
+            }
+          }
+        } finally {
+          running = false;
+          progress.hidden = true;
+          render();
+          $("status").textContent = demo
+            ? ""
+            : t(stop ? "cancel" : "done") + " · " + progress.value + " / " + files.length;
+        }
+      }
+      function exportData(type) {
+        const records = rows.map((r) => ({
+          file: r.name,
+          width: r.w,
+          height: r.h,
+          bytes: r.bytes,
+          automatic: r.auto,
+          manual: r.override,
+          status: statusOf(r),
+          issues: r.issues.join("|"),
+          match: r.match || "",
+          notes: reason(r),
+          min_mp: options.mp,
+          duplicates: options.sim,
+          check_tone: options.tone,
+          demo,
+        }));
+        function quote(x) {
+          let s = String(x);
+          if (/^\s*[=+@-]/.test(s)) s = "'" + s;
+          return '"' + s.replaceAll('"', '""') + '"';
+        }
+        const data =
+          type === "json"
+            ? JSON.stringify(records, null, 2)
+            : "\ufeff" +
+              [Object.keys(records[0]), ...records.map((r) => Object.values(r))]
+                .map((row) => row.map(quote).join(","))
+                .join("\r\n");
+        const a = node("a");
+        a.href = URL.createObjectURL(
+          new Blob([data], { type: type === "csv" ? "text/csv;charset=utf-8" : "application/json" }),
+        );
+        a.download =
+          "OpenImageQC_" + (demo ? "demo_" : "") + new Date().toISOString().slice(0, 10) + "." + type;
+        document.body.append(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+        $("downloads").close();
+      }
+      // Deterministic reference patterns for aspect ratio, luminance, contrast and duplicate checks.
+      function pattern(n) {
+        const w = n === 2 ? 960 : 2700,
+          h = (w * 2) / 3,
+          c = canvas(w, h),
+          g = c.getContext("2d");
+        g.scale(w / 900, h / 600);
+        const palettes = [
+          [
+            "#364879",
+            "#f5916a",
+            "#ffe093",
+            "#fff4bd",
+            "#ca6053",
+            "#8e435d",
+            "#473d64",
+            "#162c4d",
+            "#0d2332",
+          ],
+          [
+            "#ade1e8",
+            "#edfae1",
+            "#d6e5bb",
+            "#ffffff",
+            "#7cac91",
+            "#3a857f",
+            "#185967",
+            "#0b3848",
+            "#082836",
+          ],
+          [
+            "#a74635",
+            "#ed7856",
+            "#ffd99b",
+            "#ffdba6",
+            "#af392e",
+            "#7c2929",
+            "#581d30",
+            "#37172b",
+            "#271428",
+          ],
+          [
+            "#c5c6c6",
+            "#c7c7c8",
+            "#c7c7c7",
+            "#cacaca",
+            "#c7c7c7",
+            "#c5c5c5",
+            "#c6c6c6",
+            "#c7c7c7",
+            "#c8c8c8",
+          ],
+          [
+            "#1a273a",
+            "#408eae",
+            "#eab5aa",
+            "#ffd6b5",
+            "#377ba0",
+            "#225a83",
+            "#244367",
+            "#1b3353",
+            "#111c33",
+          ],
+        ];
+        const pal = palettes[n],
+          grad = g.createLinearGradient(0, 0, 0, 395);
+        grad.addColorStop(0, pal[0]);
+        grad.addColorStop(0.76, pal[1]);
+        grad.addColorStop(1, pal[2]);
+        g.fillStyle = grad;
+        g.fillRect(0, 0, 900, 600);
+        g.fillStyle = pal[3];
+        g.beginPath();
+        g.arc(
+          [598, 290, 450, 700, 400][n],
+          [233, 200, 290, 220, 150][n],
+          [109, 72, 187, 94, 58][n],
+          0,
+          Math.PI * 2,
+        );
+        g.fill();
+        for (let j = 0; j < 5; j++) {
+          g.beginPath();
+          g.moveTo(-2, 610);
+          for (let x = -2; x <= 902; x++) {
+            const phase = 2.2 * j + n * 1.013;
+            let y =
+              315 +
+              j * 62 +
+              62 * Math.sin(x / 178 + phase) +
+              24 * Math.cos(x / 78 + j * 1.7 + n) +
+              9 * Math.sin(x / 41 + phase);
+            if (n === 1 || n === 4)
+              y +=
+                32 * Math.asin(Math.sin(x / 48 + phase)) +
+                0.95 * Math.sin(x * 0.45) +
+                4 * Math.cos(x / 6);
+            if (n === 2) y = 320 + j * 62 + 45 * Math.cos(x / 89 + phase);
+            g.lineTo(x, y);
+          }
+          g.lineTo(902, 610);
+          g.closePath();
+          g.fillStyle = pal[j + 4];
+          g.fill();
+        }
+        let seed = 881 + n;
+        const pixels = g.getImageData(0, 0, w, h),
+          arr = pixels.data;
+        for (let i = 0; i < arr.length; i += 4) {
+          seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+          const noise = (seed / 4294967296 - 0.5) * (n === 3 ? 1 : 14);
+          for (let k = 0; k < 3; k++) arr[i + k] += noise;
+        }
+        g.putImageData(pixels, 0, 0);
+        return new Promise((resolve) =>
+          c.toBlob(
+            (blob) =>
+              resolve(
+                new File(
+                  [blob],
+                  ["Dunes.jpg", "Evergreen.jpg", "Terracotta.jpg", "Mist.jpg", "Blue_hour.jpg"][n],
+                  { type: "image/jpeg" },
+                ),
+              ),
+            "image/jpeg",
+            0.89,
+          ),
+        );
+      }
+      async function samples() {
+        if (!reset()) return;
+        $("status").textContent = t("busy");
+        running = true;
+        render();
+        const files = [];
+        for (let i = 0; i < 5; i++) files.push(await pattern(i));
+        files.splice(4, 0, new File([files[0]], "Dunes_copy.jpg", { type: "image/jpeg" }));
+        running = false;
+        await scan(files, true);
+      }
+      $("lang").onclick = () => {
+        lang = 1 - lang;
+        translate();
+        render();
+        $("status").textContent = "";
+      };
+      $("prev").onclick = () => step(-1);
+      $("next").onclick = () => step(1);
+      $("decision").onchange = (e) => decide(e.target.value);
+      $("reset").onclick = reset;
+      $("stop").onclick = () => {
+        stop = true;
+      };
+      $("demo").onclick = samples;
+      $("pick").onclick = () => $("files").click();
+      $("folder").onclick = () => $("directory").click();
+      for (const id of ["directory", "files"])
+        $(id).onchange = (e) => {
+          const files = Array.from(e.target.files);
+          e.target.value = "";
+          scan(files);
+        };
+      $("export").onclick = () => $("downloads").showModal();
+      $("close").onclick = () => $("downloads").close();
+      $("csv").onclick = () => exportData("csv");
+      $("json").onclick = () => exportData("json");
+      $("settings").onclick = () => {
+        $("mp").value = String(options.mp);
+        $("sim").value = options.sim;
+        $("tone").checked = options.tone;
+        $("options").returnValue = "";
+        $("options").showModal();
+      };
+      $("options").onclose = () => {
+        if ($("options").returnValue !== "save") return;
+        options = { mp: Number($("mp").value), sim: $("sim").value, tone: $("tone").checked };
+        rows.forEach(classify);
+        filter = "all";
+        render(true);
+      };
+      $("larger").onclick = $("preview").onclick = () => {
+        if (!previewUrl) return;
+        $("big").src = previewUrl;
+        $("big").alt = selected.name;
+        $("big").className = "fit";
+        $("zoom").showModal();
+      };
+      $("big").onclick = (e) => {
+        const b = e.currentTarget,
+          box = b.getBoundingClientRect(),
+          x = (e.clientX - box.left) / box.width,
+          y = (e.clientY - box.top) / box.height;
+        if (!b.classList.toggle("fit")) {
+          b.parentElement.scrollLeft = x * b.naturalWidth - b.parentElement.clientWidth / 2;
+          b.parentElement.scrollTop = y * b.naturalHeight - b.parentElement.clientHeight / 2;
+        }
+      };
+      $("unzoom").onclick = () => $("zoom").close();
+      $("zoom").onclose = () => $("big").removeAttribute("src");
+      document.addEventListener("keydown", (e) => {
+        if (
+          e.ctrlKey ||
+          e.altKey ||
+          e.metaKey ||
+          document.querySelector("dialog[open]") ||
+          e.target.matches("input,select")
+        )
+          return;
+        if (e.key === "ArrowRight") step(1);
+        else if (e.key === "ArrowLeft") step(-1);
+        else if (["1", "2", "3"].includes(e.key)) decide(["", "GOOD", "REVIEW", "BAD"][Number(e.key)]);
+        else return;
+        e.preventDefault();
+      });
+      window.ondragover = (e) => {
+        e.preventDefault();
+        if (!running && !document.querySelector("dialog[open]")) $("drop").hidden = false;
+      };
+      window.ondragleave = (e) => {
+        if (!e.relatedTarget) $("drop").hidden = true;
+      };
+      window.ondrop = (e) => {
+        e.preventDefault();
+        $("drop").hidden = true;
+        if (!document.querySelector("dialog[open]")) scan(e.dataTransfer.files);
+      };
+      translate();
+      samples();
+    </script>
+  </body>
+</html>
