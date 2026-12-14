@@ -1,0 +1,39 @@
+name: Publish OpenImageQC v3.0.0-beta.2
+on:
+  push:
+    branches: ['release/v3.0.0-beta.2']
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'matekate1995/OpenImageQC' && github.event.created
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: matekate1995/OpenImageQC
+      TARGET: 2ad7386731a33b8520ecf9030043bc4d2cb25798
+      TAG: v3.0.0-beta.2
+    steps:
+      - name: Verify the tested HTML and publish this prerelease
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api "repos/$GH_REPO/contents/OpenImageQC.html?ref=$TARGET" -H 'Accept: application/vnd.github.raw+json' > OpenImageQC.html
+          echo "807243ef6220a234b6dd25c9a56583e479c6481e0c51570b6bdf426c5faa11e2  OpenImageQC.html" | sha256sum --check
+          test "$(gh api "repos/$GH_REPO/branches/main" --jq .commit.sha)" = "$TARGET"
+          test "$(gh api "repos/$GH_REPO/git/matching-refs/tags/$TAG" --jq 'length')" = 0
+          cat > notes.md <<'NOTES'
+          On desktop, you can now scroll through a long image list while the preview, filters and review controls stay in view.
+
+          - Drag the scrollbar on the right, use the mouse wheel or scroll with a trackpad.
+          - Use the left and right arrow keys to keep the selected image in view as you move through a batch.
+          - The scrollbar disappears when the filtered list fits in the panel.
+
+          This update changes the browser interface only. Image checks and the optional Python app are unchanged.
+
+          **Getting started**
+
+          Download **OpenImageQC.html** under Assets and open it in your browser. The browser app runs offline without installation or an API key.
+          NOTES
+          gh release create "$TAG" OpenImageQC.html --target "$TARGET" --prerelease --title "OpenImageQC $TAG — Independent image list scrolling" --notes-file notes.md
