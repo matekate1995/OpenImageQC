@@ -7,7 +7,7 @@
       http-equiv="Content-Security-Policy"
       content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; worker-src blob:; style-src 'unsafe-inline'; img-src blob: data:; connect-src 'none'; base-uri 'none'; form-action 'none'"
     />
-    <title>OpenImageQC · v3.0.0-beta.6 · Local image review</title>
+    <title>OpenImageQC · v3.0.0-beta.7 · Local image review</title>
     <style>
       * {
         box-sizing: border-box;
@@ -1149,6 +1149,15 @@
       #pairs .metrics .adjusted{color:var(--accent)}
       #pairs .metrics .adjusted strong{color:var(--accent)}
       @media(max-width:500px){#lightTools{padding-inline:10px}#lightTools .lightLabel{font-size:12px}}
+            #lightTools{justify-content:flex-start;column-gap:13px}
+      #quickZip{margin-left:auto}
+      #pairs .metrics{column-gap:10px}
+      #pairs .metrics strong{padding-left:4px}
+      #pairs .metrics small{font-size:12px}
+      #pairs .metrics .adjusted{font-weight:600}
+      #pairs #pairtop > div:first-child{min-width:0;flex:1 1 430px}
+      #layoutBar .lightLabel{flex-shrink:0}
+      @media(max-width:740px){#lightTools{column-gap:9px}#pairs .metrics{gap:4px 10px}}
       </style>
   </head>
   <body>
@@ -1223,6 +1232,7 @@
           </div>
           <div id="lightTools" hidden>
             <label class="lightLabel" data-label="lightHint"><input type="checkbox" id="lightMain" checked autocomplete="off"/><span data-t="lightMode"></span></label>
+            <label class="lightLabel" data-label="portraitHint"><input type="checkbox" id="portraitMain" checked autocomplete="off"/><span data-t="portraitMode"></span></label>
             <button class="tiny" id="quickZip" data-icon="down"></button>
           </div>
           <div class="tabs" id="tabs"></div>
@@ -1287,6 +1297,7 @@
           <h2 id="pairtitle" data-t="pairTitle"></h2>
           <div id="layoutBar">
             <label class="lightLabel" data-label="lightHint"><input type="checkbox" id="lightPair" checked autocomplete="off"/><span data-t="lightMode"></span></label>
+            <label class="lightLabel" data-label="portraitHint"><input type="checkbox" id="portraitPair" checked autocomplete="off"/><span data-t="portraitMode"></span></label>
             <label><input id="layoutMode" type="checkbox" checked /><span data-t="layoutMode"></span></label>
             <p id="pairhint"></p>
           </div>
@@ -1303,6 +1314,7 @@
         <p id="visionWarning" data-t="visionFail" hidden></p>
         <details id="layoutInfo">
           <summary data-t="layoutHelp"></summary>
+          <p data-t="portraitHelp"></p>
           <p data-t="lightHelp"></p>
           <p data-t="layoutDetail"></p>
           <p data-t="localDetail"></p>
@@ -1668,6 +1680,81 @@ function locate(img){
   }
   return faces.sort((a,b)=>b.size*b.conf-a.size*a.conf);
 }
+// Local estimates for a single prominent face. No face pixels or landmark coordinates
+// leave this worker. Ignore small faces, ambiguous detections and extreme profiles.
+function portraitDetails(face,box,xy,span,height,width,yaw,tilt,certainty){
+  const limit=x=>Math.min(1,Math.max(0,x));
+  if(!(box.conf>=.72 && certainty>=.95 && height*box.size*2.35/192>=58 &&
+       width>=42 && Math.abs(yaw)<.86 && Math.abs(tilt)<.91))return null;
+  const rgba=face.getContext('2d',{willReadFrequently:true}).getImageData(0,0,192,192).data;
+  const luma=new Float32Array(192*192);
+  for(let i=0,k=0;i<luma.length;i++,k+=4)luma[i]=.2126*rgba[k]+.7152*rgba[k+1]+.0722*rgba[k+2];
+  const d=Math.max(2,Math.round(height*.04)), radius=Math.max(1,Math.round(height*.018));
+  const read=(x,y)=>{
+    let sum=0;
+    for(let b=y-radius;b<=y+radius;b++)for(let a=x-radius;a<=x+radius;a++)sum+=luma[b*192+a];
+    return sum/(2*radius+1)**2;
+  };
+  // Sample cheek and lower face regions. Skip the far cheek when turned.
+  const anchors=[9,18,200];
+  if(yaw>-.29) anchors.push(50,101,36,205,207,187,210,32);
+  if(yaw<.29) anchors.push(280,330,266,425,427,411,430,262);
+  const patches=[];
+  for(const anchor of anchors){
+    const [x,y]=xy(anchor).map(Math.round);
+    if(Math.min(x,y,191-x,191-y)<d+radius+1)continue;
+    const center=read(x,y);
+    const step=Math.hypot(read(x+d,y)-read(x-d,y),read(x,y+d)-read(x,y-d));
+    patches.push({center,step});
+  }
+  if(patches.length<9)return null;
+  const sorted=patches.map(p=>p.center).sort((a,b)=>a-b);
+  const middle=sorted[Math.floor(sorted.length/2)];
+  const edges=patches.map(p=>p.step/(middle+50)).sort((a,b)=>b-a);
+  const hardness=(edges[0]+edges[1]+edges[2])/3;
+  const spread=(sorted.at(-2)-sorted[1])/(middle+50);
+  const clipping=patches.filter(p=>p.center>239||p.center<14).length/patches.length;
+  // Look for a strong strip of light crossing the lower cheek. Compare whole
+  // rows to reduce the influence of small features, hair, or a single highlight.
+  const bands=[];
+  for(const [outer,inner,lower,chin] of [[187,205,32,200],[411,425,262,200]]){
+    if((outer===187&&yaw<-.29)||(outer===411&&yaw>.29))continue;
+    const A=xy(outer),B=xy(inner),C=xy(lower),D=xy(chin);
+    if(span(outer,inner)<6||span(outer,lower)<12)continue;
+    const levels=[];
+    for(let i=0;i<11;i++){
+      const v=i/10, row=[];
+      for(let j=0;j<7;j++){
+        const u=.05+j*.10;
+        const [x,y]=[0,1].map(k=>Math.round((1-v)*(A[k]*(1-u)+B[k]*u)+v*(C[k]*(1-u)+D[k]*u)));
+        if(Math.min(x,y,191-x,191-y)>radius)row.push(read(x,y));
+      }
+      if(row.length>=5)levels.push(row.sort((a,b)=>a-b)[Math.floor(row.length/2)]);
+    }
+    if(levels.length===11){
+      const jumps=levels.slice(2).map((w,i)=>Math.abs(w-levels[i]));
+      bands.push(Math.max(...jumps)/(middle+50));
+    }
+  }
+  const band=Math.max(0,...bands);
+  const soft=limit(1-.28*limit((hardness-.12)/.38)-.32*limit((spread-.17)/.46)-.40*limit((band-.15)/.30)-clipping);
+  // A weak cue for a relaxed expression. A broad laugh or closed eyes are not defects.
+  const mouth=span(61,291), eyeWidth=span(33,263);
+  const size=mouth/height;
+  const opening=span(13,14)/mouth;
+  const yAt=i=>xy(i)[1]*Math.cos(tilt)-xy(i)[0]*Math.sin(tilt);
+  const lift=((yAt(13)+yAt(14))-(yAt(61)+yAt(291)))/(2*mouth);
+  const cornerTilt=Math.abs(yAt(61)-yAt(291))/mouth;
+  const valid=mouth>=15 && size>.13 && size<.72 && opening<=.95 && eyeWidth>23 &&
+      yAt(13)<yAt(14)+2 && yAt(13)>yAt(168) && yAt(14)<yAt(152) && Math.abs(lift)<.46;
+  if(!Number.isFinite(soft)||!valid)return null;
+  // A three-quarter face can still show light across the near cheek.
+  if(Math.abs(yaw)>.63)return {soft,relaxed:null,even:null};
+  const relaxed=limit(1-.8*limit((opening-.36)/.34)-.2*limit((Math.abs(lift)-.16)/.14));
+  const even=Math.abs(yaw)<.23?limit(1-(cornerTilt-.065)/.17):null;
+  return {soft,relaxed,even};
+}
+
 function faceInfo(img,box){
   const face=crop(img,192,box.x,box.y,box.size*2.35);
   const result=infer('facemesh',face);
@@ -1690,13 +1777,15 @@ function faceInfo(img,box){
     const fx=((out[213]-ax)*dx+(out[214]-ay)*dy)/den;
     if(den>180&&fx>.12&&fx<.88)eyes.push((flip?-1:1)*(fx-.5));
   }
-  return {yaw,tilt,eyes,scale:height/192*box.size*2.35/img.height};
+  const portrait=portraitDetails(face,box,xy,span,height,width,yaw,tilt,result[1][0]);
+  return {portrait,yaw,tilt,eyes,scale:height/192*box.size*2.35/img.height};
 }
 function analyze(data){
   const img=new OffscreenCanvas(data.width,data.height);
   img.getContext('2d',{willReadFrequently:true}).putImageData(data,0,0);
   const w=img.width,h=img.height,extent=Math.max(w,h);
   const faces=locate(img),face=faces.length?faceInfo(img,faces[0]):null;
+  if(face&&faces.length>1&&faces[1].size>=.8*faces[0].size)face.portrait=null;
   const pose=infer('movenet-lightning',crop(img,192,w/2,h/2,extent))[51];
   const pts=Array.from({length:17},(_,i)=>[.5+(pose[i*3+1]-.5)*extent/w,.5+(pose[i*3]-.5)*extent/h,pose[i*3+2]]);
   return {faces:faces.map(b=>[b.x/w,b.y/h,b.size/h,b.conf]),face,pts,backend:tf.getBackend(),tensors:tf.memory().numTensors};
@@ -1732,16 +1821,20 @@ self.onmessage=async({data})=>{
         scaleAlt: ["Different framing", "Другой план"],
         poseAlt: ["Different pose", "Другая поза"],
         variety: ["Different composition", "Другая композиция"],
+        portraitMode: ["Portrait","Портрет"],
+        portraitHint: ["Favor softer facial light and a relaxed expression. Turn off to use Beta 6 scoring.","Предпочитать мягкий свет на лице и спокойную мимику. Сними галочку для отбора как в Beta 6."],
+        portraitHelp: ["Portrait compares at least two clear, prominent faces in a series. Softer light on the cheeks and around the chin can change the ranking by up to 6 points. Mouth opening and lip-corner position contribute up to 2 points. Closed eyes carry no penalty. These estimates cannot establish beauty, genuine emotion or the absence of AI artifacts. Check the original at full size.",
+          "Режим «Портрет» сравнивает минимум два кадра с хорошо различимым главным лицом. За мягкость света на щеках и в области подбородка итог меняется максимум на 6 баллов, за степень раскрытия рта и положение уголков губ — на 2. Закрытые глаза не снижают балл. По этим признакам нельзя судить о красоте или искренности эмоций. Проверь лицо на артефакты в полном размере."],
         lightMode: ["Prefer brighter shots","Светлее"],
         lightHint: ["Prefer brighter midtones across all series while protecting highlights. Originals stay unchanged.","Во всех сериях предпочитать более светлые кадры с учётом пересветов. Оригиналы останутся без изменений."],
-        lightHelp: ["Prefer brighter shots compares midtones within each series. It also checks the face area when visible in all frames. Blown highlights reduce the preference. Turn it off for Beta 5 scoring. Manual choices stay in place.",
-          "Режим «Светлее» сравнивает средние тона внутри каждой серии. Если лицо хорошо видно во всех кадрах, учитывается и яркость этой области. Пересветы снижают преимущество. Сними галочку для отбора как в Beta 5. Ручной выбор сохранится."],
+        lightHelp: ["Prefer brighter shots compares midtones within each series. It also checks the face area when visible in all frames. Blown highlights reduce the preference. Turn off both brightness and portrait preferences for Beta 5 scoring. Manual choices stay in place.",
+          "Режим «Светлее» сравнивает средние тона внутри каждой серии. Если лицо хорошо видно во всех кадрах, учитывается и яркость этой области. Пересветы снижают преимущество. Для отбора как в Beta 5 отключи «Светлее» и «Портрет». Ручной выбор сохранится."],
         rankScore: ["Rank score","Итог"],
         layoutMode: ["Prefer opposite sides", "Разные стороны"],
         layoutHelp: ["How the pair is chosen", "Как выбирается пара"],
         layoutDetail: [
-          "When both sides have strong images, the best from each side is selected. Otherwise, different facing directions, text space, framing, pose and color help decide. Opposite sides get priority from 55/100 and within 15 adjusted points of the top pick. Scores below the resolution limit lose 12 points for ranking. The brightness preference also affects the 15-point limit. Without opposite sides, the score and differences in tone and color guide the choice. Manual picks stay in place until reset.",
-          "Если есть сильные кадры слева и справа, выбираем лучший с каждой стороны. Затем учитываем поворот, место под текст, план, позу и цвет. Приоритет получает кадр с баллом от 55 и отставанием до 15 баллов с учётом поправок за яркость и размер (−12 за низкое разрешение). Без галочки «Разные стороны» учитываем балл и отличия света и цвета. Ручной выбор сохраняется до сброса.",
+          "When both sides have strong images, the best from each side is selected. Otherwise, different facing directions, text space, framing, pose and color help decide. Opposite sides get priority from 55/100 and within 15 adjusted points of the top pick. Scores below the resolution limit lose 12 points for ranking. The brightness and portrait preferences also affect the 15-point limit. Without opposite sides, the score and differences in tone and color guide the choice. Manual picks stay in place until reset.",
+          "Если есть сильные кадры слева и справа, выбираем лучший с каждой стороны. Затем учитываем поворот, место под текст, план, позу и цвет. Приоритет получает кадр с баллом от 55 и отставанием до 15 баллов с учётом поправок за яркость, портрет и размер (−12 за низкое разрешение). Без галочки «Разные стороны» учитываем балл и отличия света и цвета. Ручной выбор сохраняется до сброса.",
         ],
         localDetail: [
           "Position and direction can be corrected on each card. Left and right are relative to the viewer. Gaze is approximate. When the eyes are unclear we use head pose or show a dash. For non-portraits, visual focus is estimated from texture and color. Confirm the results on the full image.",
@@ -1993,6 +2086,7 @@ self.onmessage=async({data})=>{
           r.frame.scene = sceneMap(data, r.frame);
           r.comp = describeComposition(r, human);
           r.luma=lightProfile(data,human,r.w,r.h);
+          r.portrait=human?.face?.portrait??null;
           const mini = canvas(9, 8).getContext("2d");
           mini.imageSmoothingQuality = "high";
           mini.drawImage(p, 0, 0, 9, 8);
@@ -2339,7 +2433,37 @@ self.onmessage=async({data})=>{
         }
       }
       const lightLoss=r=>r.lightRank?.loss||0;
-      const quality = (r) => r.frame.score - (r.issues.includes("small") ? 12 : 0) - lightLoss(r);
+      let preferPortrait=true;
+      const portraitDelta=r=>r.portraitRank?.total??0;
+      function rankPortrait(valid){
+        if(!preferPortrait)return;
+        const faces=valid.filter(r=>r.portrait && r.frame.score>=42 && r.sd>=5 &&
+          !r.issues.some(k=>['light','dark','flat'].includes(k)));
+        if(faces.length<2)return;
+        // Only compare left/right lip movement for similarly frontal poses.
+        const expressive=faces.filter(r=>r.portrait.relaxed!=null);
+        const frontal=expressive.every(r=>r.portrait.even!=null);
+        const expression=p=>frontal?.75*p.relaxed+.25*p.even:p.relaxed;
+        const avg=fn=>faces.reduce((s,r)=>s+fn(r.portrait),0)/faces.length;
+        const reference=avg(p=>p.soft),calm=expressive.length>1?expressive.reduce((s,r)=>s+expression(r.portrait),0)/expressive.length:null;
+        const bounded=(v,max)=>Math.min(max,Math.max(-max,v));
+        for(const r of faces){
+          const p=r.portrait;
+          const soft=bounded(16*(p.soft-reference),6);
+          const compareMouth=calm!==null&&p.relaxed!=null;
+          const mood=compareMouth?bounded(3*(expression(p)-calm),2):0;
+          r.portraitRank={soft,mood,total:soft+mood,frontal,compareMouth};
+        }
+      }
+      function setPortrait(flag){
+        preferPortrait=flag;
+        $("portraitMain").checked=$("portraitPair").checked=flag;
+        regroup();
+        if($("pairs").open)paintPair();else render(true);
+      }
+      $("portraitMain").onchange=e=>setPortrait(e.target.checked);
+      $("portraitPair").onchange=e=>setPortrait(e.target.checked);
+      const quality = (r) => r.frame.score - (r.issues.includes("small") ? 12 : 0) - lightLoss(r) + portraitDelta(r);
       function setBright(flag){
         preferBright=flag;
         $("lightMain").checked=$("lightPair").checked=flag;
@@ -2352,8 +2476,8 @@ self.onmessage=async({data})=>{
       function suggest(group) {
         const valid = group.filter((r) => r.frame && r.auto !== "ERROR" && r.override !== "BAD");
         const rank = (fn) => (a, b) => fn(b) - fn(a) || compareNames(a, b);
-        for(const r of group)delete r.lightRank;
-        rankLight(valid);
+        for(const r of group){delete r.lightRank;delete r.portraitRank;}
+        rankLight(valid);rankPortrait(valid);
         const main = valid.sort(rank(quality))[0];
         const trace=group.pickInfo={main,valid,others:[],strong:[],pool:[]};
         if (!main) return [];
@@ -2481,7 +2605,7 @@ self.onmessage=async({data})=>{
         for (const r of rows) {
           r.recommend = 0;
           r.choice = "";
-          r.group = null; delete r.lightRank;
+          r.group = null; delete r.lightRank;delete r.portraitRank;
           const match = r.name.match(/^(.+)_([0-3])\.[^.]+$/i);
           if (!match) continue;
           if (!groups.has(match[1])) groups.set(match[1], []);
@@ -2506,6 +2630,7 @@ self.onmessage=async({data})=>{
             // The comparisons below read the actual candidate pool and ranking function from suggest().
       const local=(ru,en)=>lang?ru:en;
       const pts=(n,decimals=1)=>n.toFixed(decimals).replace('.',lang?',':'.');
+      const signedPts=n=>(Math.abs(n)<.005?'':n<0?'−':'+')+pts(Math.abs(n),2);
       function scoreTable(r){
         const box=node('div','points');
         const labels=local(['Баланс яркости','Света и тени','Контраст','Местный контраст','Спокойный фон'],
@@ -2530,10 +2655,10 @@ self.onmessage=async({data})=>{
         const notes=[];
         if(!r.frame||r.auto==='ERROR')return {title:t('ERROR'),text:t('error'),notes};
         const small=r.issues.includes('small');
-        const factors=local(['баланс яркости','свет и тени','контраст','местный контраст','спокойный фон','разрешение','яркость с учётом пересветов'],
-          ['brightness balance','shadow and highlight detail','contrast','local contrast','quiet areas','resolution','brightness with highlight protection']);
+        const factors=local(['баланс яркости','свет и тени','контраст','местный контраст','спокойный фон','разрешение','яркость с учётом пересветов','более мягкий свет на лице','более спокойная мимика'],
+          ['brightness balance','shadow and highlight detail','contrast','local contrast','quiet areas','resolution','brightness with highlight protection','softer facial lighting','a more relaxed expression']);
         const advantage=(a,b)=>{
-          const parts=x=>[...x.frame.parts,x.issues.includes('small')?-12:0,-lightLoss(x)];
+          const parts=x=>[...x.frame.parts,x.issues.includes('small')?-12:0,-lightLoss(x),x.portraitRank?.soft||0,x.portraitRank?.mood||0];
           const delta=parts(a).map((v,i)=>v-parts(b)[i]);
           return factors[delta.indexOf(Math.max(...delta))];
         };
@@ -2584,7 +2709,7 @@ self.onmessage=async({data})=>{
               }
               if(other&&quality(alt)>quality(other))text+=local(' Отрыв от '+id(other)+' — '+edge(alt,other)+' б.',' Ahead of '+id(other)+' by '+edge(alt,other)+' points.');
             }else if(quality(r)===quality(alt))text=equal;
-            else text=local((mode==='turn'?'Тот же поворот':'Та же сторона')+', что у '+id(alt)+'. У '+id(alt)+' выше оценка за '+advantage(alt,r)+'.',
+            else text=local((mode==='turn'?'Тот же поворот':'Та же сторона')+', что у '+id(alt)+'. Преимущество '+id(alt)+' — '+advantage(alt,r)+'.',
                             'Same '+(mode==='turn'?'direction':'side')+' as '+id(alt)+'. Its higher score came mainly from '+advantage(alt,r)+'.');
             if(other && Math.abs(quality(other)-quality(r))<.5 && quality(other)!==quality(r))
               notes.push(local('Баллы почти равны. Перед окончательным выбором сравни оба кадра в полном размере.','Nearly tied. Compare both images at full size before deciding.'));
@@ -2625,11 +2750,29 @@ self.onmessage=async({data})=>{
           const base=l.useFace?local('с учётом области лица','including the face region'):local('по всему кадру','across the frame');
           notes.push(local('Яркость средних тонов '+base+' — '+pts(l.level)+' из 255. Доля почти белых пикселей — '+pts(100*r.light)+'%.',
                            'Midtone brightness '+base+' is '+pts(l.level)+' out of 255. Near-white pixels account for '+pts(100*r.light)+'%.'));
-          notes.push(local('Итог для отбора — '+pts(r.frame.score,2)+' за качество − '+pts(l.loss,2)+' за тон и пересветы'+(small?' − 12 за размер':'')+' = '+q(r)+'.',
-                           'Ranking score — '+pts(r.frame.score,2)+' for quality − '+pts(l.loss,2)+' for tone and highlights'+(small?' − 12 for resolution':'')+' = '+q(r)+'.'));
         }
-        if(small&&!r.lightRank)notes.push(local('За разрешение ниже '+options.mp+' Мп снимается 12 баллов. Для отбора остаётся '+q(r)+'.',
-                                 'Resolution below '+options.mp+' MP costs 12 points. Adjusted score '+q(r)+'.'));
+        if(preferPortrait && r.override!=='BAD'){
+          const pr=r.portraitRank;
+          if(pr){
+            const soft=pr.soft,mood=pr.mood;
+            if(!pr.compareMouth)notes.push(local('Поправка за мягкость света на лице — '+signedPts(soft)+'. Для сравнения мимики недостаточно хорошо видимых лиц.',
+              'Soft lighting adjustment — '+signedPts(soft)+'. Too few clear views to compare expressions.'));
+            else notes.push(local('По сравнению с другими портретами в серии мягкость света на лице даёт '+signedPts(soft)+', спокойная мимика — '+signedPts(mood)+'.',
+              'Compared with the other portraits, soft facial lighting contributes '+signedPts(soft)+' and relaxed expression contributes '+signedPts(mood)+'.'));
+            if(pr.compareMouth&&!pr.frontal)notes.push(local('Из-за поворота головы разницу между уголками губ не учитываем.',
+              'The head angle makes lip-corner symmetry unreliable, so it is excluded.'));
+          }else if(r.comp?.person||r.group.some(a=>a.portrait)){
+            notes.push(local('Без портретной поправки. Для сравнения нужны хотя бы два подходящих кадра с хорошо различимым главным лицом.',
+              'No portrait adjustment. At least two suitable frames need a clearly visible main face.'));
+          }
+        }
+        if(r.lightRank||r.portraitRank||small){
+          const formula=[pts(r.frame.score,2)+local(' за качество',' for quality')];
+          if(small)formula.push(local('− 12 за размер','− 12 for resolution'));
+          if(lightLoss(r)>.0049)formula.push('− '+pts(lightLoss(r),2)+local(' за тон и пересветы',' for tone and highlights'));
+          if(r.portraitRank)formula.push(signedPts(portraitDelta(r))+local(' за портрет',' for portrait'));
+          notes.push(local('Итог для отбора — ','Ranking score — ')+formula.join(' ')+' = '+q(r)+'.');
+        }
         if(r.sideEdit||r.lookEdit)notes.push(local('Положение или направление задано вручную.','Position or direction was set manually.'));
         if(r.pairManual!==undefined&&r.override!=='BAD'){
           notes.unshift(local('Автоматическая оценка. ','Automatic assessment. ')+title+' · '+text);
@@ -2642,7 +2785,7 @@ self.onmessage=async({data})=>{
       function paintPair() {
         const group = series[currentGroup];
         const pack = rows.filter(best);
-        $("layoutMode").checked = useLayout; $("lightPair").checked=preferBright;
+        $("layoutMode").checked = useLayout; $("lightPair").checked=preferBright; $("portraitPair").checked=preferPortrait;
         $("visionWarning").hidden = !group.some((r) => r.visionFailed);
         const cards = $("pairgrid");
         cards.replaceChildren();
@@ -2686,7 +2829,8 @@ self.onmessage=async({data})=>{
               ["lum", Math.round(r.frame.mean)],
               ["contrast", Math.round(r.sd)],
               ["tech", pts(r.frame.score,2) + "/100"],
-              ...(preferBright?[["rankScore",pts(quality(r),2)]]:[]),
+              ...((preferBright||r.portraitRank)?[["rankScore",pts(quality(r),2)]]:[]),
+              ...(r.portraitRank?[["portraitMode",signedPts(portraitDelta(r))]]:[]),
             ]) {
               const part = node("div",key==="rankScore"?"adjusted":"");
               part.append(node("small", "", t(key)), node("strong", "", String(num)));
@@ -2867,7 +3011,7 @@ self.onmessage=async({data})=>{
       $("pairdownload").onclick = async () => {
         if(packing)return;
         packing=true;
-        $("lightPair").disabled=true;
+        $("lightPair").disabled=$("portraitPair").disabled=true;
         const btn = $("pairdownload");
         btn.disabled = true;
         btn.textContent = t("packing");
@@ -2889,7 +3033,7 @@ self.onmessage=async({data})=>{
             $("pairrestore").disabled =
               false;
           packing=false;
-          $("lightPair").disabled=false;
+          $("lightPair").disabled=$("portraitPair").disabled=false;
           $("quickZip").disabled=false;
           label($("quickZip"),t("zip")+" · "+rows.filter(best).length);
           btn.disabled = false;
@@ -3069,7 +3213,7 @@ self.onmessage=async({data})=>{
         const has = !running && series.length > 0;
         $("pairbutton").hidden = !has;
         $("lightTools").hidden=!has;
-        $("lightMain").checked=preferBright;
+        $("lightMain").checked=preferBright; $("portraitMain").checked=preferPortrait;
         const countPicked=rows.filter(best).length;
         $("quickZip").disabled=!countPicked||packing;
         label($("quickZip"),packing?t("packing"):t("zip")+" · "+countPicked);
@@ -3247,6 +3391,10 @@ self.onmessage=async({data})=>{
           shortlisted: best(r),
           layout_priority: useLayout,
           prefer_brighter: preferBright,
+          prefer_portrait: preferPortrait,
+          portrait_adjustment:r.portraitRank?+portraitDelta(r).toFixed(2):"",
+          facial_light_adjustment:r.portraitRank?+r.portraitRank.soft.toFixed(2):"",
+          expression_adjustment:r.portraitRank?.compareMouth?+r.portraitRank.mood.toFixed(2):"",
           midtone_level: r.lightRank?+r.lightRank.level.toFixed(2):"",
           brightness_deduction: r.lightRank?+lightLoss(r).toFixed(2):"",
           subject_side: r.comp ? getSide(r) : "",
