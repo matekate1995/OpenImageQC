@@ -8,7 +8,7 @@ Review a batch of images before delivery. Find undersized files, duplicates and 
 
 ## Start in a browser
 
-[Download OpenImageQC.html · v3.0.0-beta.5 · 15.5 MB](https://github.com/matekate1995/OpenImageQC/releases/download/v3.0.0-beta.5/OpenImageQC.html) and open the saved file in a current desktop browser. If you have the ZIP, extract it first. No server, API key, installation or internet connection is needed for this mode. The interface supports English and Russian.
+[Download OpenImageQC.html · v3.0.0-beta.6 · 15.5 MB](https://github.com/matekate1995/OpenImageQC/releases/download/v3.0.0-beta.6/OpenImageQC.html) and open the saved file in a current desktop browser. If you have the ZIP, extract it first. No server, API key, installation or internet connection is needed for this mode. The interface supports English and Russian.
 
 1. Explore the six reference images. With the default settings, three pass and three need review. Terracotta falls below 4 MP, Mist has low contrast, and Dunes_copy is identical to Dunes.
 2. Select **Add images** or **Open folder**. Your first import replaces the demo. Later imports append to the current batch. Drag individual files onto the page as an alternative. Folder selection depends on browser support.
@@ -21,9 +21,11 @@ The browser page reads selected files and never moves or uploads originals. It b
 
 Add two to four variations and select **Pick a pair**. For several sets in one import, name each series with a common stem and suffixes such as `winter_0.jpg` through `winter_3.jpg`.
 
+**Prefer brighter shots** is on by default. It compares midtones within each series and reduces the advantage of frames with blown highlights. When the face area can be measured in all candidates, it also contributes to the comparison. Toggle the option above the image list or in **Pick a pair** to compare with Beta 5 scoring. Your manual choices stay in place. The preference only affects selection and never edits the photos.
+
 The first recommendation uses brightness, exposure, contrast and quiet areas, with a 12-point deduction below the resolution threshold. **Prefer opposite sides** gives priority to a suitable second frame with the subject on the other side, then to a different facing direction. The app can recommend just one frame if the rest are duplicates or unsuitable.
 
-Check each card for its reason and open **Score details** to compare the components. Embedded models estimate framing and pose locally. Direction estimates can be unreliable with profiles, small faces or hidden eyes. You can correct the estimates and change the shortlist manually. **Download ZIP** saves selected originals from all sets. CSV and JSON reports include the selection explanations.
+Check each card for its reason and open **Score details** to compare the components. Embedded models estimate framing and pose locally. Direction estimates can be unreliable with profiles, small faces or hidden eyes. You can correct the estimates and change the shortlist manually. Use **Download ZIP** above the image list or in **Pick a pair** to save selected originals from all sets. Keep each export under 2 GB. CSV and JSON reports include the selection explanations and brightness adjustment.
 
 ## How to interpret results
 

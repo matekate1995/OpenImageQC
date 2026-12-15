@@ -1,0 +1,58 @@
+name: Publish OpenImageQC v3.0.0-beta.6
+on:
+  push:
+    branches: ['release/v3.0.0-beta.6']
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'matekate1995/OpenImageQC' && github.event.created
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_REPO: matekate1995/OpenImageQC
+      BASE: a246fc5fa06a590c09642ba35ee7393d048fb533
+      TAG: v3.0.0-beta.6
+      EXPECTED: 99942b95c93c976f89fd7d071cea9cd923ad6b1fb3d6a6357ba455366e7fa6d0
+    steps:
+      - name: Fetch release sources and check the target
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GH_REPO/branches/main" --jq .commit.sha)" = "$BASE"
+          test "$(gh api "repos/$GH_REPO/git/matching-refs/tags/$TAG" --jq 'length')" = 0
+          gh auth setup-git
+          git clone --single-branch --branch "$GITHUB_REF_NAME" "https://github.com/$GH_REPO.git" repo
+          cd repo
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^)" = "$BASE"
+      - name: Build with pinned packages and verify the tested download
+        run: |
+          set -euo pipefail
+          cd repo
+          python3 .release/build.py
+          echo "$EXPECTED  OpenImageQC.html" | sha256sum --check
+          cp .release/notes.md ../notes.md
+          cp OpenImageQC.html ../OpenImageQC.html
+      - name: Commit only the browser app and its guides and publish a prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd repo
+          git restore --worktree OpenImageQC.html
+          git switch --detach "$BASE"
+          git restore --source="$GITHUB_SHA" --worktree README.md README_RU.md
+          cp ../OpenImageQC.html OpenImageQC.html
+          git add -- OpenImageQC.html README.md README_RU.md
+          test "$(git rev-parse :OpenImageQC.html)" = a0502fed9d18f21a89710da4ca6869734a5d77a8
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Release OpenImageQC v3.0.0-beta.6 with brighter photo selection and quick ZIP export'
+          target="$(git rev-parse HEAD)"
+          test "$(gh api "repos/$GH_REPO/branches/main" --jq .commit.sha)" = "$BASE"
+          git push origin HEAD:refs/heads/main
+          test "$(gh api "repos/$GH_REPO/branches/main" --jq .commit.sha)" = "$target"
+          gh release create "$TAG" OpenImageQC.html --target "$target" --prerelease --title "OpenImageQC $TAG — Prefer brighter shots and download picks faster" --notes-file ../notes.md
+          mkdir ../check
+          gh release download "$TAG" --pattern OpenImageQC.html --dir ../check
+          echo "$EXPECTED  ../check/OpenImageQC.html" | sha256sum --check
