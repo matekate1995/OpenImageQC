@@ -7,7 +7,7 @@
       http-equiv="Content-Security-Policy"
       content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; worker-src blob:; style-src 'unsafe-inline'; img-src blob: data:; connect-src 'none'; base-uri 'none'; form-action 'none'"
     />
-    <title>OpenImageQC · v3.0.0-beta.5 · Local image review</title>
+    <title>OpenImageQC · v3.0.0-beta.6 · Local image review</title>
     <style>
       * {
         box-sizing: border-box;
@@ -1138,7 +1138,18 @@
 
 @media(min-width:741px) and (max-height:760px){#pairs .pairphoto{height:clamp(99px,calc(48dvh - 242px),120px)}}
 
-    </style>
+          #lightTools{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-shrink:0;flex-wrap:wrap;padding:0 15px 9px}
+      #lightTools[hidden]{display:none}
+      #lightTools .lightLabel, #pairs #layoutBar .lightLabel{display:inline-flex;align-items:center;gap:6px;color:#245b4b;font-size:13px;font-weight:600;cursor:pointer;margin:0}
+      .lightLabel input{margin:0;width:16px;height:16px;accent-color:var(--accent)}
+      #quickZip{gap:5px;color:#145545;background:#eff7ef;border-color:#cfe3da;min-height:30px;font-size:12px;padding:4px 8px}
+      #quickZip svg{width:15px;height:15px}
+      #quickZip:hover{background:#dcefe4}
+      #pairs .metrics{gap:5px 13px}
+      #pairs .metrics .adjusted{color:var(--accent)}
+      #pairs .metrics .adjusted strong{color:var(--accent)}
+      @media(max-width:500px){#lightTools{padding-inline:10px}#lightTools .lightLabel{font-size:12px}}
+      </style>
   </head>
   <body>
     <header>
@@ -1210,6 +1221,10 @@
             <button class="tiny" id="pairbutton" data-t="pairOpen" hidden></button>
             <button class="tiny plain" id="reset" data-t="reset"></button>
           </div>
+          <div id="lightTools" hidden>
+            <label class="lightLabel" data-label="lightHint"><input type="checkbox" id="lightMain" checked autocomplete="off"/><span data-t="lightMode"></span></label>
+            <button class="tiny" id="quickZip" data-icon="down"></button>
+          </div>
           <div class="tabs" id="tabs"></div>
           <div class="queue-body">
             <div id="list" class="list" tabindex="0" role="region" aria-labelledby="heading"></div>
@@ -1271,6 +1286,7 @@
         <div>
           <h2 id="pairtitle" data-t="pairTitle"></h2>
           <div id="layoutBar">
+            <label class="lightLabel" data-label="lightHint"><input type="checkbox" id="lightPair" checked autocomplete="off"/><span data-t="lightMode"></span></label>
             <label><input id="layoutMode" type="checkbox" checked /><span data-t="layoutMode"></span></label>
             <p id="pairhint"></p>
           </div>
@@ -1287,6 +1303,7 @@
         <p id="visionWarning" data-t="visionFail" hidden></p>
         <details id="layoutInfo">
           <summary data-t="layoutHelp"></summary>
+          <p data-t="lightHelp"></p>
           <p data-t="layoutDetail"></p>
           <p data-t="localDetail"></p>
           <p data-t="pairInfo"></p>
@@ -1715,11 +1732,16 @@ self.onmessage=async({data})=>{
         scaleAlt: ["Different framing", "Другой план"],
         poseAlt: ["Different pose", "Другая поза"],
         variety: ["Different composition", "Другая композиция"],
+        lightMode: ["Prefer brighter shots","Светлее"],
+        lightHint: ["Prefer brighter midtones across all series while protecting highlights. Originals stay unchanged.","Во всех сериях предпочитать более светлые кадры с учётом пересветов. Оригиналы останутся без изменений."],
+        lightHelp: ["Prefer brighter shots compares midtones within each series. It also checks the face area when visible in all frames. Blown highlights reduce the preference. Turn it off for Beta 5 scoring. Manual choices stay in place.",
+          "Режим «Светлее» сравнивает средние тона внутри каждой серии. Если лицо хорошо видно во всех кадрах, учитывается и яркость этой области. Пересветы снижают преимущество. Сними галочку для отбора как в Beta 5. Ручной выбор сохранится."],
+        rankScore: ["Rank score","Итог"],
         layoutMode: ["Prefer opposite sides", "Разные стороны"],
         layoutHelp: ["How the pair is chosen", "Как выбирается пара"],
         layoutDetail: [
-          "When both sides have strong images, the best from each side is selected. Otherwise, different facing directions, text space, framing, pose and color help decide. Opposite sides get priority from 55/100 and within 15 adjusted points of the top pick. Scores below the resolution limit lose 12 points for ranking. Turn this off for the previous scoring method. Manual picks stay in place until reset.",
-          "Если есть сильные кадры слева и справа, выбираем лучший с каждой стороны. Затем учитываем поворот, место под текст, план, позу и цвет. Приоритет получает кадр с баллом от 55 и отставанием до 15 баллов с учётом штрафа за размер (−12). Отключи «Разные стороны» для прежнего отбора. Ручной выбор сохраняется до сброса.",
+          "When both sides have strong images, the best from each side is selected. Otherwise, different facing directions, text space, framing, pose and color help decide. Opposite sides get priority from 55/100 and within 15 adjusted points of the top pick. Scores below the resolution limit lose 12 points for ranking. The brightness preference also affects the 15-point limit. Without opposite sides, the score and differences in tone and color guide the choice. Manual picks stay in place until reset.",
+          "Если есть сильные кадры слева и справа, выбираем лучший с каждой стороны. Затем учитываем поворот, место под текст, план, позу и цвет. Приоритет получает кадр с баллом от 55 и отставанием до 15 баллов с учётом поправок за яркость и размер (−12 за низкое разрешение). Без галочки «Разные стороны» учитываем балл и отличия света и цвета. Ручной выбор сохраняется до сброса.",
         ],
         localDetail: [
           "Position and direction can be corrected on each card. Left and right are relative to the viewer. Gaze is approximate. When the eyes are unclear we use head pose or show a dash. For non-portraits, visual focus is estimated from texture and color. Confirm the results on the full image.",
@@ -1970,6 +1992,7 @@ self.onmessage=async({data})=>{
           r.frame = measureFrame(data, r, sum / n);
           r.frame.scene = sceneMap(data, r.frame);
           r.comp = describeComposition(r, human);
+          r.luma=lightProfile(data,human,r.w,r.h);
           const mini = canvas(9, 8).getContext("2d");
           mini.imageSmoothingQuality = "high";
           mini.drawImage(p, 0, 0, 9, 8);
@@ -2276,10 +2299,61 @@ self.onmessage=async({data})=>{
           8 * sat(Math.abs(x.x - y.x) * 2.1) + 8 * facing + 6 * (space ? 1 : 0) + 6 * scale + 7 * motion;
         return { across, turn, space, scale, motion, bonus };
       }
-      const quality = (r) => r.frame.score - (r.issues.includes("small") ? 12 : 0);
+      let preferBright=true;
+      // Use unclipped midtones. Keep only scalar summaries, never image crops.
+      function lightProfile(data,det,w,h){
+        const face=det?.faces?.[0];
+        let scene=0,n=0,skin=0,m=0;
+        for(let i=0;i<9216;i++){
+          const k=4*i;
+          const y=.2126*data[k]+.7152*data[k+1]+.0722*data[k+2];
+          if (y>241) continue;
+          const val=Math.min(206,Math.max(14,y));
+          scene+=val;n++;
+          if(face && face[3]>=.7){
+            const dx=((i%96+.5)/96-face[0])*(w/h)/face[2];
+            const dy=((Math.floor(i/96)+.5)/96-face[1])/face[2];
+            if((dx/.38)**2+(dy/.46)**2<=1){skin+=val;m++}
+          }
+        }
+        return {mid:n?scene/n:0,face:m>=35?skin/m:null};
+      }
+      function rankLight(valid){
+        if(!preferBright||valid.length<2)return;
+        // Only compare face brightness when all candidates have a usable face area.
+        const useFace=valid.every(r=>r.luma?.face!=null);
+        for(const r of valid){
+          const mid=r.luma?.mid??r.frame.mean;
+          const level=useFace?.63*mid+.37*r.luma.face:mid;
+          // Stop rewarding extra light at the top end. Taper the preference for clipped frames.
+          const safe=Math.min(170,level)-Math.min(65,Math.max(0,r.light-.012)*350);
+          r.lightRank={useFace,level,safe,loss:0};
+        }
+        const suitable=valid.filter(r=>r.frame.score>=55&&r.sd>=12&&r.light<.16&&!r.issues.some(k=>['flat','dark','light'].includes(k)));
+        if(!suitable.length)return;
+        const reference=Math.max(...suitable.map(r=>r.lightRank.safe));
+        const weight=.52*Math.min(1,Math.max(.35,reference/105));
+        for(const r of valid){
+          const p=r.lightRank;
+          p.loss=Math.min(26,Math.max(0,reference-p.safe-2)*weight);
+        }
+      }
+      const lightLoss=r=>r.lightRank?.loss||0;
+      const quality = (r) => r.frame.score - (r.issues.includes("small") ? 12 : 0) - lightLoss(r);
+      function setBright(flag){
+        preferBright=flag;
+        $("lightMain").checked=$("lightPair").checked=flag;
+        regroup();
+        if($("pairs").open)paintPair();else render(true);
+      }
+      $("lightMain").onchange=e=>setBright(e.target.checked);
+      $("lightPair").onchange=e=>setBright(e.target.checked);
+
       function suggest(group) {
         const valid = group.filter((r) => r.frame && r.auto !== "ERROR" && r.override !== "BAD");
         const rank = (fn) => (a, b) => fn(b) - fn(a) || compareNames(a, b);
+        for(const r of group)delete r.lightRank;
+        rankLight(valid);
         const main = valid.sort(rank(quality))[0];
         const trace=group.pickInfo={main,valid,others:[],strong:[],pool:[]};
         if (!main) return [];
@@ -2407,7 +2481,7 @@ self.onmessage=async({data})=>{
         for (const r of rows) {
           r.recommend = 0;
           r.choice = "";
-          r.group = null;
+          r.group = null; delete r.lightRank;
           const match = r.name.match(/^(.+)_([0-3])\.[^.]+$/i);
           if (!match) continue;
           if (!groups.has(match[1])) groups.set(match[1], []);
@@ -2456,10 +2530,10 @@ self.onmessage=async({data})=>{
         const notes=[];
         if(!r.frame||r.auto==='ERROR')return {title:t('ERROR'),text:t('error'),notes};
         const small=r.issues.includes('small');
-        const factors=local(['баланс яркости','свет и тени','контраст','местный контраст','спокойный фон','разрешение'],
-          ['brightness balance','shadow and highlight detail','contrast','local contrast','quiet areas','resolution']);
+        const factors=local(['баланс яркости','свет и тени','контраст','местный контраст','спокойный фон','разрешение','яркость с учётом пересветов'],
+          ['brightness balance','shadow and highlight detail','contrast','local contrast','quiet areas','resolution','brightness with highlight protection']);
         const advantage=(a,b)=>{
-          const parts=x=>[...x.frame.parts,x.issues.includes('small')?-12:0];
+          const parts=x=>[...x.frame.parts,x.issues.includes('small')?-12:0,-lightLoss(x)];
           const delta=parts(a).map((v,i)=>v-parts(b)[i]);
           return factors[delta.indexOf(Math.max(...delta))];
         };
@@ -2479,8 +2553,8 @@ self.onmessage=async({data})=>{
             const factor=advantage(main,next);
             text=local('Лучший балл в серии. Главное преимущество перед '+id(next)+' — '+factor+'.',
                        'Highest in the series. Biggest advantage over '+id(next)+' — '+factor+'.');
-            notes.push(local('После поправки на размер у '+id(main)+' '+q(main)+', у ближайшего конкурента '+id(next)+' '+q(next)+'.',
-                             'After the size adjustment, '+id(main)+' scored '+q(main)+' and the runner-up '+id(next)+' scored '+q(next)+'.'));
+            notes.push(local('С учётом поправок у '+id(main)+' '+q(main)+', у ближайшего конкурента '+id(next)+' '+q(next)+'.',
+                             'After adjustments, '+id(main)+' scored '+q(main)+' and the runner-up '+id(next)+' scored '+q(next)+'.'));
           }
           if(!alt)notes.push(local('Другого подходящего кадра для пары нет. Причины указаны под остальными кадрами.','No other frame qualified for the pair. See the other cards for reasons.'));
         }else if(!others.includes(r)){
@@ -2492,7 +2566,7 @@ self.onmessage=async({data})=>{
           if(!strong.length||r.frame.score<55){
             const min=strong.length?55:42;
             text=local('Балл '+pts(r.frame.score)+' ниже порога '+min+' для второго кадра.','Score of '+pts(r.frame.score)+' falls below the second-pick threshold of '+min+'.');
-          }else text=local('Отставание от '+id(main)+' больше 15 баллов с учётом размера.','More than 15 adjusted points behind '+id(main)+'.');
+          }else text=local('Отставание от '+id(main)+' больше 15 баллов с учётом поправок.','More than 15 adjusted points behind '+id(main)+'.');
         }else if(!pool.includes(r)){
           text=mode==='opposite'?local('Приоритет у '+id(alt)+' — объект с другой стороны относительно '+id(main)+'.','Priority went to '+id(alt)+' for placing the subject opposite '+id(main)+'.'):
                  local('Кадр '+id(alt)+' лучше дополняет '+id(main)+' за счёт противоположного направления.','Frame '+id(alt)+' complements '+id(main)+' with the opposite facing direction.');
@@ -2517,8 +2591,8 @@ self.onmessage=async({data})=>{
             if(other)notes.push(quality(other)===quality(r)?equal:
               local('Среди подходящих вариантов '+id(r)+' получил '+q(r)+', а '+id(other)+' получил '+q(other)+'.',
                     'Among matching candidates, '+id(r)+' scored '+q(r)+' and '+id(other)+' scored '+q(other)+'.'));
-            notes.push(local('В приоритете кадры от 55 баллов с отставанием от основного не более чем на 15 после поправки на размер.',
-              'Priority requires at least 55 points and a gap of at most 15 after the size adjustment.'));
+            notes.push(local('В приоритете кадры от 55 баллов с отставанием от основного не более чем на 15 по итоговой оценке.',
+              'Priority requires at least 55 points and a gap of at most 15 after adjustments.'));
           }else{
             const components=a=>useLayout?[.76*quality(a),14*difference(a,main),.6*compareLayout(main,a).bonus]:
                                           [.7*quality(a),30*difference(a,main)];
@@ -2546,7 +2620,15 @@ self.onmessage=async({data})=>{
           notes.push(local('У '+id(r)+' есть место для текста '+where(r)+', у '+id(main)+' — '+where(main)+'.',
                            'Room for text '+where(r)+' in '+id(r)+' and '+where(main)+' in '+id(main)+'.'));
         }
-        if(small)notes.push(local('За разрешение ниже '+options.mp+' Мп снимается 12 баллов. Для отбора остаётся '+q(r)+'.',
+        if(r.lightRank){
+          const l=r.lightRank;
+          const base=l.useFace?local('с учётом области лица','including the face region'):local('по всему кадру','across the frame');
+          notes.push(local('Яркость средних тонов '+base+' — '+pts(l.level)+' из 255. Доля почти белых пикселей — '+pts(100*r.light)+'%.',
+                           'Midtone brightness '+base+' is '+pts(l.level)+' out of 255. Near-white pixels account for '+pts(100*r.light)+'%.'));
+          notes.push(local('Итог для отбора — '+pts(r.frame.score,2)+' за качество − '+pts(l.loss,2)+' за тон и пересветы'+(small?' − 12 за размер':'')+' = '+q(r)+'.',
+                           'Ranking score — '+pts(r.frame.score,2)+' for quality − '+pts(l.loss,2)+' for tone and highlights'+(small?' − 12 for resolution':'')+' = '+q(r)+'.'));
+        }
+        if(small&&!r.lightRank)notes.push(local('За разрешение ниже '+options.mp+' Мп снимается 12 баллов. Для отбора остаётся '+q(r)+'.',
                                  'Resolution below '+options.mp+' MP costs 12 points. Adjusted score '+q(r)+'.'));
         if(r.sideEdit||r.lookEdit)notes.push(local('Положение или направление задано вручную.','Position or direction was set manually.'));
         if(r.pairManual!==undefined&&r.override!=='BAD'){
@@ -2560,7 +2642,7 @@ self.onmessage=async({data})=>{
       function paintPair() {
         const group = series[currentGroup];
         const pack = rows.filter(best);
-        $("layoutMode").checked = useLayout;
+        $("layoutMode").checked = useLayout; $("lightPair").checked=preferBright;
         $("visionWarning").hidden = !group.some((r) => r.visionFailed);
         const cards = $("pairgrid");
         cards.replaceChildren();
@@ -2604,8 +2686,9 @@ self.onmessage=async({data})=>{
               ["lum", Math.round(r.frame.mean)],
               ["contrast", Math.round(r.sd)],
               ["tech", pts(r.frame.score,2) + "/100"],
+              ...(preferBright?[["rankScore",pts(quality(r),2)]]:[]),
             ]) {
-              const part = node("div");
+              const part = node("div",key==="rankScore"?"adjusted":"");
               part.append(node("small", "", t(key)), node("strong", "", String(num)));
               metrics.append(part);
             }
@@ -2648,7 +2731,7 @@ self.onmessage=async({data})=>{
           panel.append(hero, body);
           cards.append(panel);
         }
-        $("pairdownload").disabled = !pack.length;
+        $("pairdownload").disabled = !pack.length||packing;
         $("pairdownload").textContent = t("zip") + " · " + pack.length;
         $("pairmessage").textContent =
           group.filter(best).length + " " + t("of") + " " + group.length + " · " + t("thisSet");
@@ -2762,7 +2845,29 @@ self.onmessage=async({data})=>{
         link.remove();
         setTimeout(() => URL.revokeObjectURL(link.href), 60000);
       }
+      let packing=false;
+      $("quickZip").onclick=async()=>{
+        if(packing||running)return;
+        const picks=rows.filter(best);
+        if(!picks.length)return;
+        packing=true;
+        const btn=$("quickZip");
+        btn.disabled=true;
+        label(btn,t("packing"));
+        try{await writeZip(picks)}
+        catch(e){alert(t(e.message==="limit"?"zipLimit":"zipFail"))}
+        finally{
+          packing=false;
+          const n=rows.filter(best).length;
+          btn.disabled=!n;
+          label(btn,t("zip")+" · "+n);
+          $("pairdownload").disabled=!n;
+        }
+      };
       $("pairdownload").onclick = async () => {
+        if(packing)return;
+        packing=true;
+        $("lightPair").disabled=true;
         const btn = $("pairdownload");
         btn.disabled = true;
         btn.textContent = t("packing");
@@ -2783,6 +2888,10 @@ self.onmessage=async({data})=>{
             $("pairgrid").inert =
             $("pairrestore").disabled =
               false;
+          packing=false;
+          $("lightPair").disabled=false;
+          $("quickZip").disabled=false;
+          label($("quickZip"),t("zip")+" · "+rows.filter(best).length);
           btn.disabled = false;
           btn.textContent = t("zip") + " · " + rows.filter(best).length;
         }
@@ -2959,6 +3068,11 @@ self.onmessage=async({data})=>{
       function render(scroll = false) {
         const has = !running && series.length > 0;
         $("pairbutton").hidden = !has;
+        $("lightTools").hidden=!has;
+        $("lightMain").checked=preferBright;
+        const countPicked=rows.filter(best).length;
+        $("quickZip").disabled=!countPicked||packing;
+        label($("quickZip"),packing?t("packing"):t("zip")+" · "+countPicked);
         $("showpicks").hidden = !has || !rows.some(best);
         $("showpicks").textContent = "✓ " + t("chosen") + " · " + rows.filter(best).length;
         $("showpicks").setAttribute("aria-pressed", String(filter === "picks"));
@@ -3132,6 +3246,9 @@ self.onmessage=async({data})=>{
           series_pick: r.recommend || "",
           shortlisted: best(r),
           layout_priority: useLayout,
+          prefer_brighter: preferBright,
+          midtone_level: r.lightRank?+r.lightRank.level.toFixed(2):"",
+          brightness_deduction: r.lightRank?+lightLoss(r).toFixed(2):"",
           subject_side: r.comp ? getSide(r) : "",
           subject_source: r.sideEdit ? "manual" : r.comp?.person ? "person" : r.comp ? "visual" : "",
           facing: r.comp ? getLook(r) : "",
