@@ -1,0 +1,3160 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; worker-src blob:; style-src 'unsafe-inline'; img-src blob: data:; connect-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <title>OpenImageQC · v3.0.0-beta.7 · Local image review</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      :root {
+        --ink: #192522;
+        --muted: #586760;
+        --accent: #165947;
+        --edge: #dce1dc;
+        --bg: #f4f5f1;
+      }
+      body {
+        margin: 0;
+        color: var(--ink);
+        background: var(--bg);
+        font:
+          14px/1.45 -apple-system,
+          BlinkMacSystemFont,
+          "Segoe UI",
+          Arial,
+          sans-serif;
+      }
+      button,
+      select,
+      input {
+        font: inherit;
+        color: inherit;
+      }
+      button,
+      select {
+        cursor: pointer;
+        background: white;
+        border: 1px solid #d5dad5;
+        border-radius: 9px;
+        min-height: 38px;
+        padding: 8px 13px;
+        font-weight: 550;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        transition: background 0.15s;
+      }
+      button:hover,
+      select:hover {
+        background: #edf1ec;
+      }
+      button:disabled,
+      select:disabled {
+        opacity: 0.42;
+        cursor: default;
+      }
+      button:focus-visible,
+      select:focus-visible,
+      input:focus-visible {
+        outline: 3px solid #5997cb;
+        outline-offset: 1px;
+      }
+      svg {
+        width: 18px;
+        height: 18px;
+        display: block;
+        flex-shrink: 0;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.75;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      h1,
+      h2,
+      p {
+        margin: 0;
+      }
+      h1 {
+        font-size: clamp(26px, 2.4vw, 36px);
+        line-height: 1.17;
+        letter-spacing: -0.043em;
+        font-weight: 620;
+      }
+      h2 {
+        font-size: 17px;
+        letter-spacing: -0.025em;
+      }
+      small,
+      .muted {
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .wrap {
+        max-width: 1512px;
+        width: 94%;
+        margin: auto;
+      }
+      header {
+        background: #fff;
+        border-bottom: 1px solid var(--edge);
+      }
+      .row,
+      .between,
+      .actions {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .between {
+        justify-content: space-between;
+      }
+      .actions {
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      header .wrap {
+        height: 70px;
+      }
+      .brand {
+        font-weight: 720;
+        letter-spacing: -1px;
+        font-size: 21px;
+        gap: 9px;
+      }
+      .brand svg {
+        width: 34px;
+        height: 34px;
+        padding: 5px;
+        background: #153e34;
+        border-radius: 11px;
+        color: #c5f8ba;
+        stroke-width: 2;
+      }
+      .privacy {
+        font-size: 13px;
+        font-weight: 500;
+        gap: 6px;
+        color: var(--accent);
+        margin-right: 12px;
+      }
+      .plain {
+        background: transparent;
+        border-color: transparent;
+      }
+      .tiny {
+        min-height: 32px;
+        font-size: 13px;
+        padding: 5px 9px;
+      }
+      .square {
+        padding: 7px;
+        min-height: 34px;
+        min-width: 34px;
+      }
+      .top {
+        margin: 28px 0 20px;
+        gap: 18px;
+        flex-wrap: wrap;
+      }
+      .top p {
+        margin-top: 7px;
+      }
+      .primary {
+        background: var(--accent);
+        color: white;
+        border-color: var(--accent);
+      }
+      .primary:hover {
+        background: #103e34;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1.58fr) minmax(390px, 1fr);
+        gap: 20px;
+        align-items: stretch;
+      }
+      .card,
+      dialog {
+        background: white;
+        border: 1px solid var(--edge);
+        border-radius: 18px;
+        overflow: hidden;
+        box-shadow: 0 2px 3px #18352b04;
+      }
+      .card {
+        min-width: 0;
+      }
+      .strip {
+        padding: 15px 19px;
+      }
+      .file {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        display: block;
+        max-width: 100%;
+        font-size: 15px;
+        font-weight: 600;
+      }
+      .strip > div:first-child,
+      .info {
+        min-width: 0;
+        flex: 1;
+      }
+      #stage {
+        margin: 0 14px;
+        position: relative;
+        background: #e6e9e4;
+        border-radius: 11px;
+        overflow: hidden;
+        height: clamp(300px, 44vh, 600px);
+        display: flex;
+        justify-content: center;
+        align-items: center;
+      }
+      #stage img {
+        width: 100%;
+        height: 100%;
+        display: block;
+        object-fit: contain;
+        cursor: zoom-in;
+      }
+      #stage .square {
+        position: absolute;
+        bottom: 12px;
+        right: 12px;
+        border: 0;
+        background: #142225cc;
+        color: white;
+      }
+      #stage .square:hover {
+        background: #142225;
+      }
+      .inspect {
+        padding: 17px 19px;
+      }
+      .inspect p {
+        margin-top: 7px;
+        color: var(--muted);
+        min-height: 38px;
+        overflow-wrap: anywhere;
+      }
+      .flag {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 12px;
+        font-weight: 590;
+        border-radius: 7px;
+        padding: 4px 8px;
+        white-space: nowrap;
+        background: #e1f4e9;
+        color: #116044;
+      }
+      .flag:before {
+        content: "";
+        border-radius: 50%;
+        width: 6px;
+        height: 6px;
+        background: currentColor;
+      }
+      .REVIEW {
+        background: #fff0d6;
+        color: #894f0a;
+      }
+      .BAD,
+      .ERROR {
+        background: #fce5e2;
+        color: #a23a2d;
+      }
+      #decision {
+        font-size: 13px;
+        padding: 5px 9px;
+        max-width: 52%;
+        min-height: 34px;
+      }
+      .queue {
+        display: flex;
+        flex-direction: column;
+      }
+      .tabs {
+        display: flex;
+        gap: 4px;
+        padding: 0 14px 12px;
+        flex-wrap: wrap;
+      }
+      .tabs button {
+        font-size: 13px;
+        letter-spacing: -0.012em;
+        min-height: 31px;
+        flex: 1;
+        padding: 5px;
+        border: 0;
+        white-space: nowrap;
+        color: var(--muted);
+        background: #f3f5f2;
+      }
+      .tabs button.active {
+        background: #223c34;
+        color: white;
+      }
+      .tabs b {
+        font-size: 12px;
+        font-weight: 500;
+        opacity: 0.85;
+      }
+      /* The queue has its own viewport. Its children never size the preview. */
+      .queue {
+        min-height: 0;
+      }
+      .queue > :is(.strip, .tabs, .foot) {
+        flex-shrink: 0;
+      }
+      .queue-body {
+        display: flex;
+        position: relative;
+        min-height: 0;
+        flex: 1 1 0;
+        border-block: 1px solid var(--edge);
+      }
+      .list {
+        flex: 1;
+        min-width: 0;
+        min-height: 0;
+        overflow: auto;
+        overflow-x: hidden;
+        overscroll-behavior-y: contain;
+        overflow-anchor: none;
+        scrollbar-width: none;
+      }
+      .list::-webkit-scrollbar {
+        display: none;
+      }
+      .list:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: -2px;
+      }
+      .item:focus-visible {
+        outline-offset: -3px;
+      }
+      /* A visible draggable rail even when macOS hides system scrollbars. */
+      .rail {
+        width: 18px;
+        position: relative;
+        flex-shrink: 0;
+        cursor: pointer;
+        touch-action: none;
+        user-select: none;
+        background: #f7f9f6;
+        border-left: 1px solid #eef0eb;
+      }
+      .rail::before,
+      #handle {
+        position: absolute;
+        left: 4px;
+        right: 4px;
+        top: 0;
+        border-radius: 10px;
+      }
+      .rail::before {
+        content: "";
+        bottom: 0;
+        background: #e4eae4;
+      }
+      #handle {
+        background: #618575;
+        cursor: grab;
+      }
+      .rail:hover #handle,
+      .rail.drag #handle {
+        background: var(--accent);
+      }
+      .rail.drag,
+      .rail.drag #handle {
+        cursor: grabbing;
+      }
+      @media (forced-colors: active) {
+        #handle {
+          background: ButtonText;
+          forced-color-adjust: none;
+        }
+      }
+      @media (min-width: 821px) {
+        body {
+          height: 100vh;
+          height: 100dvh;
+          min-height: 490px;
+          display: flex;
+          flex-direction: column;
+        }
+        main.wrap {
+          display: flex;
+          flex-direction: column;
+          min-height: 0;
+          flex: 1 1 0;
+          margin-block: 0;
+        }
+        main > :not(.grid) {
+          flex-shrink: 0;
+        }
+        .grid {
+          flex: 1 1 0;
+          min-height: 0;
+          grid-template-rows: minmax(0, 1fr);
+        }
+        .grid > .card:first-child {
+          display: grid;
+          grid-template-rows: auto minmax(0, 1fr) auto;
+          min-height: 0;
+        }
+        #stage {
+          height: auto;
+          min-height: 0;
+        }
+        #reason {
+          max-height: 4.35em;
+          overflow-y: auto;
+        }
+        .top {
+          margin: clamp(12px, 2.4vh, 28px) 0 clamp(12px, 2vh, 20px);
+        }
+        .top > div:first-child {
+          flex: 1;
+          min-width: 0;
+        }
+        .top .actions {
+          flex-shrink: 0;
+        }
+        footer {
+          padding: 10px 0 14px;
+        }
+        .foot {
+          min-height: 58px;
+        }
+        #status {
+          min-height: 26px;
+          padding-top: 6px;
+        }
+        #status:empty {
+          display: block;
+        }
+      }
+      @media (min-width: 821px) and (max-height: 790px) {
+        header .wrap {
+          height: 54px;
+        }
+        .top {
+          margin: 12px 0;
+        }
+        .top h1 {
+          font-size: 26px;
+        }
+        .top p {
+          margin-top: 3px;
+        }
+        .grid .strip,
+        .grid .inspect {
+          padding-block: 10px;
+        }
+        .grid .foot {
+          min-height: 44px;
+          padding-block: 6px;
+        }
+        footer {
+          padding: 4px 0 8px;
+        }
+        .grid #reason {
+          margin-top: 5px;
+          min-height: 1.45em;
+          max-height: 2.9em;
+        }
+        #notice {
+          padding: 6px;
+          margin-bottom: 6px;
+        }
+      }
+      @media (min-width: 821px) and (max-height: 635px) {
+        .top p,
+        footer.between {
+          display: none;
+        }
+        .top {
+          margin: 8px 0;
+        }
+        .tabs {
+          padding-bottom: 6px;
+        }
+        .grid .strip,
+        .grid .inspect {
+          padding-block: 6px;
+        }
+      }
+      .item {
+        border-radius: 0;
+        padding: 12px 16px;
+        width: 100%;
+        justify-content: start;
+        text-align: left;
+        border: 0;
+        border-bottom: 1px solid #edf0ec;
+        gap: 12px;
+        font-weight: 400;
+      }
+      .item:last-child {
+        border-bottom: 0;
+      }
+      .item.selected {
+        background: #eff7ef;
+        box-shadow: inset 3px 0 #217157;
+      }
+      .item img,
+      .thumb {
+        width: 64px;
+        height: 48px;
+        object-fit: cover;
+        border-radius: 6px;
+        background: #ecede9;
+        flex-shrink: 0;
+      }
+      .item .file {
+        font-size: 14px;
+        font-weight: 560;
+      }
+      .item small {
+        font-size: 12px;
+        display: block;
+        margin-top: 3px;
+        font-variant-numeric: tabular-nums;
+      }
+      .counter {
+        font-size: 13px;
+        font-variant-numeric: tabular-nums;
+        color: var(--muted);
+      }
+      .foot {
+        padding: 13px 15px;
+        flex-wrap: wrap;
+      }
+      .foot button {
+        color: var(--accent);
+      }
+      #status {
+        padding: 10px 0 0;
+        color: var(--muted);
+        font-size: 13px;
+      }
+      #status:empty {
+        display: none;
+      }
+      footer {
+        padding: 18px 0 25px;
+        flex-wrap: wrap;
+        color: var(--muted);
+        font-size: 13px;
+      }
+      #drop {
+        position: fixed;
+        inset: 10px;
+        display: grid;
+        place-items: center;
+        background: #eff8f2f2;
+        border: 2px dashed var(--accent);
+        border-radius: 18px;
+        font-size: 24px;
+        pointer-events: none;
+        z-index: 5;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      .empty {
+        padding: 36px 22px;
+        text-align: center;
+        color: var(--muted);
+      }
+      .empty svg {
+        margin: 0 auto 15px;
+        width: 36px;
+        height: 36px;
+      }
+      dialog {
+        padding: 23px;
+        width: min(460px, 94vw);
+        color: var(--ink);
+        max-height: 92vh;
+        overflow-y: auto;
+      }
+      dialog::backdrop {
+        background: #0d1e1bbb;
+      }
+      dialog p {
+        margin: 15px 0;
+        color: var(--muted);
+      }
+      dialog label {
+        margin: 18px 0;
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        justify-content: space-between;
+      }
+      dialog label select {
+        max-width: 56%;
+      }
+      input[type="checkbox"] {
+        width: 19px;
+        height: 19px;
+        accent-color: var(--accent);
+      }
+      #zoom {
+        width: 96vw;
+        height: 95vh;
+        background: #101917;
+        padding: 0;
+        border: 0;
+      }
+      #zoom div {
+        overflow: auto;
+        width: 100%;
+        height: 100%;
+        display: grid;
+      }
+      #zoom img {
+        margin: auto;
+        cursor: zoom-out;
+        max-width: none;
+      }
+      #zoom button {
+        position: absolute;
+        top: 10px;
+        right: 15px;
+        z-index: 2;
+      }
+      #zoom img.fit {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        cursor: zoom-in;
+        position: absolute;
+        inset: 0;
+      }
+      progress {
+        width: 100%;
+        height: 7px;
+        accent-color: var(--accent);
+      }
+      #notice {
+        background: #fdf1d9;
+        padding: 12px;
+        border-radius: 8px;
+        margin-bottom: 12px;
+        color: #704513;
+      }
+      @media (max-width: 980px) {
+        .grid {
+          grid-template-columns: 1fr 370px;
+          gap: 12px;
+        }
+        .item {
+          padding: 10px;
+          gap: 8px;
+        }
+        .item img {
+          width: 50px;
+          height: 42px;
+        }
+        .strip,
+        .inspect {
+          padding: 14px;
+        }
+        .wrap {
+          width: 96%;
+        }
+        .strip .counter {
+          display: none;
+        }
+      }
+      @media (max-width: 820px) {
+        .wrap {
+          width: 93%;
+        }
+        .grid {
+          grid-template-columns: 1fr;
+        }
+        .queue-body {
+          flex: none;
+          max-height: min(45vh, 390px);
+        }
+        .list {
+          max-height: min(45vh, 390px);
+        }
+        #stage {
+          height: clamp(220px, 40vh, 470px);
+        }
+        .top {
+          margin: 18px 0 14px;
+        }
+        .privacy {
+          display: none;
+        }
+        header .wrap {
+          height: 58px;
+        }
+        .brand {
+          font-size: 18px;
+        }
+        .top .actions {
+          gap: 6px;
+        }
+        .top button {
+          font-size: 13px;
+          padding: 7px 9px;
+        }
+        .strip {
+          padding: 12px;
+        }
+        #stage {
+          margin: 0 9px;
+        }
+        .inspect {
+          padding: 12px;
+        }
+        .tabs {
+          padding: 0 9px 10px;
+        }
+        .tabs button {
+          font-size: 12px;
+        }
+        .foot {
+          padding: 9px;
+        }
+        .strip .counter {
+          display: block;
+        }
+      }
+      @media (max-width: 450px) {
+        .strip .counter,
+        .item img {
+          display: none;
+        }
+        .brand svg {
+          width: 30px;
+          height: 30px;
+        }
+        .item .file {
+          font-size: 13px;
+        }
+        .flag {
+          font-size: 11px;
+        }
+        .row {
+          gap: 7px;
+        }
+        .foot {
+          gap: 2px;
+        }
+        .tiny {
+          font-size: 12px;
+        }
+        .top .actions svg {
+          display: none;
+        }
+        #decision {
+          max-width: 49%;
+        }
+      }
+      #pairbutton {
+        color: var(--accent);
+        background: #eff7ef;
+        border-color: #cddfd4;
+        margin-left: auto;
+      }
+      #pairbutton:hover {
+        background: #deefe4;
+      }
+      #showpicks[aria-pressed="true"] {
+        background: var(--accent);
+        color: white;
+      }
+      .queue .strip {
+        gap: 4px;
+        flex-wrap: wrap;
+      }
+      .queue .strip h2 {
+        font-size: clamp(14px, 1.3vw, 17px);
+      }
+      #pairs {
+        width: min(1120px, 96vw);
+        padding: 0;
+        max-height: 96dvh;
+        background: #f6f7f4;
+        overflow: auto;
+      }
+      #pairs h2 {
+        font-size: 21px;
+      }
+      #pairs .between {
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      #pairtop,
+      .pairfoot {
+        background: white;
+        padding: 13px 20px;
+      }
+      #pairtop {
+        border-bottom: 1px solid var(--edge);
+      }
+      #pairs p {
+        margin: 4px 0 0;
+        font-size: 13px;
+      }
+      #pairgrid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+        padding: 14px 18px;
+      }
+      .paircard {
+        min-width: 0;
+        border: 1px solid var(--edge);
+        background: white;
+        overflow: hidden;
+        border-radius: 13px;
+      }
+      .paircard.picked {
+        border-color: var(--accent);
+        box-shadow: 0 0 0 1px var(--accent);
+      }
+      .pairphoto {
+        width: 100%;
+        height: clamp(138px, 24vh, 285px);
+        background: #15211e;
+        padding: 0;
+        border-radius: 0;
+        border: 0;
+        cursor: zoom-in;
+      }
+      .pairphoto:disabled {
+        color: white;
+      }
+      .pairphoto:hover {
+        background: #22312d;
+      }
+      .pairphoto img {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+      }
+      .pairbody {
+        padding: 9px 14px 11px;
+      }
+      .pairname {
+        flex: 1;
+        min-width: 80px;
+        text-overflow: ellipsis;
+        overflow: hidden;
+        white-space: nowrap;
+        direction: rtl;
+        text-align: left;
+        font-weight: 600;
+        unicode-bidi: plaintext;
+      }
+      .metrics {
+        display: flex;
+        gap: 15px;
+        margin: 6px 0 9px;
+        flex-wrap: wrap;
+      }
+      .metrics strong {
+        font-variant-numeric: tabular-nums;
+        font-size: 14px;
+        padding-left: 5px;
+      }
+      .why {
+        font-size: 13px;
+        font-weight: 550;
+        color: var(--muted);
+      }
+      .pairtoggle {
+        font-size: 13px;
+        min-height: 31px;
+        padding: 5px 12px;
+      }
+      .picked .pairtoggle {
+        background: #e2f4e8;
+        border-color: #daefdf;
+        color: var(--accent);
+      }
+      .picked .why {
+        color: var(--accent);
+      }
+      .pairfoot {
+        position: sticky;
+        bottom: 0;
+        border-top: 1px solid var(--edge);
+      }
+      #pairnote {
+        padding: 0 20px 14px;
+      }
+      #pairerror {
+        color: #99342a;
+      }
+      #paircontrols {
+        margin-left: auto;
+      }
+      #paircount {
+        font-variant-numeric: tabular-nums;
+      }
+      .marked {
+        color: var(--accent);
+        font-weight: bold;
+      }
+      @media (max-width: 740px) {
+        #pairgrid {
+          grid-template-columns: 1fr;
+          padding: 10px;
+        }
+        .pairfoot,
+        #pairtop {
+          padding: 10px 12px;
+        }
+        #pairs h2 {
+          font-size: 17px;
+        }
+        #pairs .row {
+          gap: 4px;
+        }
+        .pairfoot button {
+          font-size: 12px;
+          padding: 5px 8px;
+        }
+        .metrics {
+          gap: 6px;
+        }
+        .metrics small {
+          font-size: 12px;
+        }
+        .pairphoto {
+          height: clamp(145px, 49vw, 260px);
+        }
+        #paircontrols {
+          margin: 0;
+        }
+        #pairtop > div:first-child {
+          width: 100%;
+        }
+      }
+      @media (min-width: 741px) and (max-height: 960px) {
+        .pairphoto {
+          height: clamp(126px, calc(48vh - 203px), 250px);
+        }
+        .pairbody {
+          padding: 6px 12px;
+        }
+        .metrics {
+          margin: 2px 0 5px;
+        }
+        #pairgrid {
+          gap: 8px;
+          padding: 10px 14px;
+        }
+        .pairfoot,
+        #pairtop {
+          padding: 8px 14px;
+        }
+      }
+      #pairs {
+        width: min(1210px, 97vw);
+      }
+      #pairs #layoutBar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 15px;
+        align-items: center;
+        margin-top: 3px;
+      }
+      #layoutBar label {
+        margin: 0;
+        gap: 6px;
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--accent);
+        cursor: pointer;
+      }
+      #layoutBar input {
+        width: 16px;
+        height: 16px;
+        margin: 0;
+      }
+      #pairs #pairhint {
+        margin: 0;
+        font-size: 12px;
+      }
+      #layoutInfo {
+        font-size: 13px;
+        color: var(--muted);
+        margin: 0 0 4px;
+      }
+      #layoutInfo summary {
+        color: var(--accent);
+        cursor: pointer;
+        font-weight: 600;
+      }
+      #layoutInfo p {
+        max-width: 95ch;
+      }
+      .compRow {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px 12px;
+        font-size: 12px;
+        color: var(--muted);
+        margin: 4px 0 8px;
+      }
+      .compRow .compControl {
+        display: inline-flex;
+        flex: none;
+        margin: 0;
+        gap: 3px;
+        font-size: 12px;
+      }
+      .compControl select {
+        padding: 1px 3px;
+        min-height: 23px;
+        border: 1px solid #d5e0dc;
+        border-radius: 6px;
+        font-size: 12px;
+        max-width: none;
+        color: #154e3c;
+      }
+      .compControl select.edited {
+        background: #dff4e4;
+        border-color: #79ad8c;
+      }
+      .metaChip b {
+        color: var(--ink);
+        font-weight: 550;
+      }
+      #pairs .metrics {
+        margin: 4px 0;
+      }
+      #pairs .pairname {
+        font-size: 13px;
+        direction: rtl;
+        unicode-bidi: isolate;
+      }
+      #pairtop {
+        gap: 6px;
+      }
+      #pairs .pairbody {
+        padding: 6px 12px 8px;
+      }
+      #pairs .pairfoot {
+        padding: 9px 16px;
+      }
+      #pairnote {
+        padding: 0 16px 10px;
+      }
+      #visionWarning {
+        color: #955610;
+      }
+      @media (min-width: 741px) {
+        #pairs .pairphoto {
+          height: clamp(125px, calc(48dvh - 232px), 310px);
+        }
+        #pairs #pairgrid {
+          padding: 10px 15px;
+          gap: 10px;
+        }
+        #pairs #pairtop {
+          padding: 10px 16px;
+        }
+      }
+      @media (max-width: 980px) {
+        .compRow {
+          gap: 5px 9px;
+        }
+        #pairs .pairname {
+          font-size: 12px;
+        }
+        #pairs .pairfoot {
+          padding: 7px 10px;
+        }
+      }
+      @media (max-width: 740px) {
+        #pairs #pairtop {
+          display: grid;
+          grid-template-columns: 1fr auto;
+        }
+        #pairtop > div:first-child {
+          grid-column: 1/-1;
+        }
+        #pairnote {
+          padding: 0 10px 10px;
+        }
+        #pairs .pairphoto {
+          height: clamp(142px, 49vw, 260px);
+        }
+      }
+    #pairs .numberTag{font-size:12px;line-height:20px;letter-spacing:.02em;color:#3d5a50}
+#pairs .explainLine{font-size:13px;line-height:1.35;color:#465b55;margin:5px 0 7px;overflow-wrap:anywhere}
+#pairs .picked .explainLine{color:#145142}
+#pairs .reasonBar{border-top:1px solid #e4ebe6;padding-top:5px;display:flex;align-items:center;gap:6px 12px}
+#pairs .reasonBar .why{font-weight:650}
+#pairs .explanation{margin:0 auto 0 0;padding:0;background:transparent;border:0;min-height:26px;color:#1b6252;cursor:pointer;font-size:12px;font-weight:600;line-height:2}
+#pairs .explanation::before{content:"▸";margin-right:5px}
+#pairs .explanation[aria-expanded=true]::before{content:"▾"}
+#pairs .explanation:hover{text-decoration:underline}
+#pairs .evidence{background:#f4f7f5;border-radius:8px;color:#374d46;padding:9px 12px;margin:6px 0 2px;line-height:1.45}
+#pairs .evidence p{margin:0 0 6px}
+#pairs .points{font-size:12px;border-top:1px solid #d5e0dc;padding-top:5px}
+.points>div{display:grid;grid-template-columns: minmax(0,1.8fr) minmax(30px,1fr) 68px;align-items:center;gap:8px;padding:3px 0}
+.points b{text-align:right;font-size:12px;font-variant-numeric:tabular-nums}
+.points .track{height:5px;background:#dbe5e1;border-radius:4px;overflow:hidden}
+.points .track i{display:block;height:100%;background:#318069;border-radius:4px}
+.previewWhy{display:block;color:#175845;font-size:13px;line-height:1.45;overflow-wrap:anywhere}
+@media(min-width:741px){
+ #pairs .pairphoto{height:clamp(115px,calc(48dvh - 252px),310px)}
+ #pairs .pairbody{padding:5px 12px 7px}
+ #pairs .compRow{margin-bottom:3px}
+ #pairs #pairgrid{align-items:start}
+}
+@media(max-width:500px){
+ #pairs .reasonBar{gap:4px 8px}
+ #pairs .reasonBar .why{font-size:12px}
+ #pairs .pairtoggle{padding:4px 7px;font-size:12px}
+ #pairs .evidence{padding:8px}
+}
+
+@media(min-width:741px) and (max-height:760px){#pairs .pairphoto{height:clamp(99px,calc(48dvh - 242px),120px)}}
+
+          #lightTools{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-shrink:0;flex-wrap:wrap;padding:0 15px 9px}
+      #lightTools[hidden]{display:none}
+      #lightTools .lightLabel, #pairs #layoutBar .lightLabel{display:inline-flex;align-items:center;gap:6px;color:#245b4b;font-size:13px;font-weight:600;cursor:pointer;margin:0}
+      .lightLabel input{margin:0;width:16px;height:16px;accent-color:var(--accent)}
+      #quickZip{gap:5px;color:#145545;background:#eff7ef;border-color:#cfe3da;min-height:30px;font-size:12px;padding:4px 8px}
+      #quickZip svg{width:15px;height:15px}
+      #quickZip:hover{background:#dcefe4}
+      #pairs .metrics{gap:5px 13px}
+      #pairs .metrics .adjusted{color:var(--accent)}
+      #pairs .metrics .adjusted strong{color:var(--accent)}
+      @media(max-width:500px){#lightTools{padding-inline:10px}#lightTools .lightLabel{font-size:12px}}
+            #lightTools{justify-content:flex-start;column-gap:13px}
+      #quickZip{margin-left:auto}
+      #pairs .metrics{column-gap:10px}
+      #pairs .metrics strong{padding-left:4px}
+      #pairs .metrics small{font-size:12px}
+      #pairs .metrics .adjusted{font-weight:600}
+      #pairs #pairtop > div:first-child{min-width:0;flex:1 1 430px}
+      #layoutBar .lightLabel{flex-shrink:0}
+      @media(max-width:740px){#lightTools{column-gap:9px}#pairs .metrics{gap:4px 10px}}
+      </style>
+  </head>
+  <body>
+    <header>
+      <div class="wrap between">
+        <div class="brand row">
+          <svg viewBox="0 0 24 24">
+            <path
+              d="M3 9V5a2 2 0 0 1 2-2h4m6 0h4a2 2 0 0 1 2 2v4m0 6v4a2 2 0 0 1-2 2h-4M9 21H5a2 2 0 0 1-2-2v-4M7.5 12l3 3 6-6"
+            /></svg
+          >OpenImageQC
+        </div>
+        <div class="row">
+          <span class="privacy row" data-icon="lock" data-t="privacy"></span
+          ><button class="tiny" id="lang"></button
+          ><button class="square plain" id="settings" data-icon="settings" data-label="settings"></button>
+        </div>
+      </div>
+    </header>
+    <main class="wrap">
+      <section class="top between">
+        <div>
+          <h1 data-t="title"></h1>
+          <p class="muted" data-t="sub"></p>
+        </div>
+        <div class="actions">
+          <button id="folder" data-icon="folder" data-t="folder"></button
+          ><button id="pick" class="primary" data-icon="plus" data-t="pick"></button
+          ><button id="export" data-icon="down" data-t="export"></button>
+        </div>
+      </section>
+      <input id="files" type="file" accept=".jpg,.jpeg,.png,.webp,.bmp,.avif" multiple hidden /><input
+        id="directory"
+        type="file"
+        multiple
+        webkitdirectory
+        hidden
+      />
+      <div id="notice" hidden></div>
+      <div class="grid">
+        <section class="card">
+          <div class="strip between">
+            <div><span class="file" id="filename"></span><small id="meta"></small></div>
+            <div class="row">
+              <span class="counter" id="position"></span
+              ><button class="square" id="prev" data-icon="prev" data-label="prev"></button
+              ><button class="square" id="next" data-icon="next" data-label="next"></button>
+            </div>
+          </div>
+          <div id="stage">
+            <div class="empty" id="empty" data-icon="photo"></div>
+            <img id="preview" alt="" hidden /><button
+              class="square"
+              id="larger"
+              data-icon="expand"
+              data-label="zoom"
+            ></button>
+          </div>
+          <div class="inspect">
+            <div class="between">
+              <div id="verdict"></div>
+              <select id="decision" data-label="decision"></select>
+            </div>
+            <p id="reason"></p>
+          </div>
+        </section>
+        <section class="queue card">
+          <div class="strip between">
+            <h2 id="heading"></h2>
+            <button class="tiny" id="pairbutton" data-t="pairOpen" hidden></button>
+            <button class="tiny plain" id="reset" data-t="reset"></button>
+          </div>
+          <div id="lightTools" hidden>
+            <label class="lightLabel" data-label="lightHint"><input type="checkbox" id="lightMain" checked autocomplete="off"/><span data-t="lightMode"></span></label>
+            <label class="lightLabel" data-label="portraitHint"><input type="checkbox" id="portraitMain" checked autocomplete="off"/><span data-t="portraitMode"></span></label>
+            <button class="tiny" id="quickZip" data-icon="down"></button>
+          </div>
+          <div class="tabs" id="tabs"></div>
+          <div class="queue-body">
+            <div id="list" class="list" tabindex="0" role="region" aria-labelledby="heading"></div>
+            <div class="rail" id="rail" aria-hidden="true" hidden><div id="handle"></div></div>
+          </div>
+          <div class="foot between">
+            <button id="showpicks" class="tiny" hidden></button>
+            <span id="summary" class="muted"></span
+            ><button class="plain tiny" id="demo" data-icon="photo" data-t="demo"></button
+            ><button class="tiny" id="stop" data-t="stop" hidden></button>
+          </div>
+        </section>
+      </div>
+      <progress id="progress" hidden></progress>
+      <div id="status" role="status"></div>
+      <footer class="between"><span data-t="hint"></span><span id="threshold"></span></footer>
+    </main>
+    <dialog id="options">
+      <form method="dialog">
+        <div class="between">
+          <h2 data-t="settings"></h2>
+          <button class="square plain" data-icon="close" data-label="close" value="cancel"></button>
+        </div>
+        <label
+          ><span data-t="minimum"></span
+          ><select id="mp">
+            <option value="0">0 MP</option>
+            <option value="1">1 MP</option>
+            <option value="2">2 MP</option>
+            <option value="4" selected>4 MP</option>
+            <option value="6">6 MP</option>
+            <option value="8">8 MP</option>
+            <option value="12">12 MP</option>
+            <option value="20">20 MP</option>
+          </select></label
+        >
+        <label
+          ><span data-t="dups"></span
+          ><select id="sim">
+            <option value="off" data-t="off"></option>
+            <option value="exact" data-t="exact"></option>
+            <option value="near" data-t="near"></option></select
+        ></label>
+        <label><span data-t="tone"></span><input id="tone" type="checkbox" checked /></label>
+        <p data-t="limits"></p>
+        <button class="primary" value="save" data-t="apply"></button>
+      </form>
+    </dialog>
+    <dialog id="downloads">
+      <div class="between">
+        <h2 data-t="export"></h2>
+        <button class="square plain" id="close" data-icon="close" data-label="close"></button>
+      </div>
+      <p data-t="saveHint"></p>
+      <div class="row"><button id="csv" class="primary">CSV</button><button id="json">JSON</button></div>
+    </dialog>
+    <dialog id="pairs" aria-labelledby="pairtitle">
+      <div class="between" id="pairtop">
+        <div>
+          <h2 id="pairtitle" data-t="pairTitle"></h2>
+          <div id="layoutBar">
+            <label class="lightLabel" data-label="lightHint"><input type="checkbox" id="lightPair" checked autocomplete="off"/><span data-t="lightMode"></span></label>
+            <label class="lightLabel" data-label="portraitHint"><input type="checkbox" id="portraitPair" checked autocomplete="off"/><span data-t="portraitMode"></span></label>
+            <label><input id="layoutMode" type="checkbox" checked /><span data-t="layoutMode"></span></label>
+            <p id="pairhint"></p>
+          </div>
+        </div>
+        <div class="row" id="paircontrols">
+          <button id="pairback" class="square" data-icon="prev" data-label="prevSet"></button
+          ><span id="paircount"></span
+          ><button id="pairforward" class="square" data-icon="next" data-label="nextSet"></button>
+        </div>
+        <button id="pairclose" class="square plain" data-icon="close" data-label="close"></button>
+      </div>
+      <div id="pairgrid"></div>
+      <div id="pairnote">
+        <p id="visionWarning" data-t="visionFail" hidden></p>
+        <details id="layoutInfo">
+          <summary data-t="layoutHelp"></summary>
+          <p data-t="portraitHelp"></p>
+          <p data-t="lightHelp"></p>
+          <p data-t="layoutDetail"></p>
+          <p data-t="localDetail"></p>
+          <p data-t="pairInfo"></p>
+        </details>
+        <p data-t="pairLimits"></p>
+      </div>
+      <div class="pairfoot">
+        <div class="between">
+          <span id="pairmessage" class="muted" role="status"></span>
+          <div class="row">
+            <button id="pairrestore" data-t="restoreAll" class="plain"></button
+            ><button id="pairdownload" class="primary"></button>
+          </div>
+        </div>
+        <p id="pairerror" role="alert" hidden></p>
+      </div>
+    </dialog>
+    <dialog id="zoom">
+      <button class="square" id="unzoom" data-icon="close" data-label="close"></button>
+      <div><img alt="" id="big" /></div>
+    </dialog>
+    <div id="drop" hidden data-t="drop"></div>
+    <!--WORKER-->
+    <script>
+      "use strict";
+      const $ = (id) => document.getElementById(id);
+      const strings = {
+        subject: ["Subject", "Объект"],
+        focusArea: ["Focus", "Акцент"],
+        gaze: ["Gaze ≈", "Взгляд ≈"],
+        head: ["Head", "Лицо"],
+        direction: ["Facing", "Поворот"],
+        space: ["Text", "Текст"],
+        shot: ["Shot", "План"],
+        closeShot: ["close", "крупный"],
+        medium: ["medium", "средний"],
+        wide: ["wide", "общий"],
+        left: ["left", "слева"],
+        right: ["right", "справа"],
+        center: ["center", "центр"],
+        front: ["ahead", "прямо"],
+        unknown: ["—", "—"],
+        turn: ["Opposite direction", "Другой поворот"],
+        opposite: ["Opposite side", "Другая сторона"],
+        copyAlt: ["Text on the other side", "Текст с другой стороны"],
+        scaleAlt: ["Different framing", "Другой план"],
+        poseAlt: ["Different pose", "Другая поза"],
+        variety: ["Different composition", "Другая композиция"],
+        portraitMode: ["Portrait","Портрет"],
+        portraitHint: ["Favor softer facial light and a relaxed expression. Turn off to use Beta 6 scoring.","Предпочитать мягкий свет на лице и спокойную мимику. Сними галочку для отбора как в Beta 6."],
+        portraitHelp: ["Portrait compares at least two clear, prominent faces in a series. Softer light on the cheeks and around the chin can change the ranking by up to 6 points. Mouth opening and lip-corner position contribute up to 2 points. Closed eyes carry no penalty. These estimates cannot establish beauty, genuine emotion or the absence of AI artifacts. Check the original at full size.",
+          "Режим «Портрет» сравнивает минимум два кадра с хорошо различимым главным лицом. За мягкость света на щеках и в области подбородка итог меняется максимум на 6 баллов, за степень раскрытия рта и положение уголков губ — на 2. Закрытые глаза не снижают балл. По этим признакам нельзя судить о красоте или искренности эмоций. Проверь лицо на артефакты в полном размере."],
+        lightMode: ["Prefer brighter shots","Светлее"],
+        lightHint: ["Prefer brighter midtones across all series while protecting highlights. Originals stay unchanged.","Во всех сериях предпочитать более светлые кадры с учётом пересветов. Оригиналы останутся без изменений."],
+        lightHelp: ["Prefer brighter shots compares midtones within each series. It also checks the face area when visible in all frames. Blown highlights reduce the preference. Turn off both brightness and portrait preferences for Beta 5 scoring. Manual choices stay in place.",
+          "Режим «Светлее» сравнивает средние тона внутри каждой серии. Если лицо хорошо видно во всех кадрах, учитывается и яркость этой области. Пересветы снижают преимущество. Для отбора как в Beta 5 отключи «Светлее» и «Портрет». Ручной выбор сохранится."],
+        rankScore: ["Rank score","Итог"],
+        layoutMode: ["Prefer opposite sides", "Разные стороны"],
+        layoutHelp: ["How the pair is chosen", "Как выбирается пара"],
+        layoutDetail: [
+          "When both sides have strong images, the best from each side is selected. Otherwise, different facing directions, text space, framing, pose and color help decide. Opposite sides get priority from 55/100 and within 15 adjusted points of the top pick. Scores below the resolution limit lose 12 points for ranking. The brightness and portrait preferences also affect the 15-point limit. Without opposite sides, the score and differences in tone and color guide the choice. Manual picks stay in place until reset.",
+          "Если есть сильные кадры слева и справа, выбираем лучший с каждой стороны. Затем учитываем поворот, место под текст, план, позу и цвет. Приоритет получает кадр с баллом от 55 и отставанием до 15 баллов с учётом поправок за яркость, портрет и размер (−12 за низкое разрешение). Без галочки «Разные стороны» учитываем балл и отличия света и цвета. Ручной выбор сохраняется до сброса.",
+        ],
+        localDetail: [
+          "Position and direction can be corrected on each card. Left and right are relative to the viewer. Gaze is approximate. When the eyes are unclear we use head pose or show a dash. For non-portraits, visual focus is estimated from texture and color. Confirm the results on the full image.",
+          "Стороны указаны относительно зрителя. Положение и поворот можно поправить в карточке. Взгляд приблизительный. Если глаза плохо видны, используем поворот лица или показываем прочерк. Без людей оцениваем акцент по деталям и цвету. Проверь результат на большом фото.",
+        ],
+        visionFail: [
+          "People analysis unavailable. Using visual layout only.",
+          "Анализ людей недоступен. Используем распределение цвета и деталей.",
+        ],
+        restoreAll: ["Reset this series", "Сбросить серию"],
+        toLeft: ["left", "влево"],
+        toRight: ["right", "вправо"],
+
+        pairOpen: ["Pick a pair", "Выбрать пару"],
+        pairTitle: ["Compare the series", "Сравнение серии"],
+        prevSet: ["Previous series", "Предыдущая серия"],
+        nextSet: ["Next series", "Следующая серия"],
+        set: ["Series", "Серия"],
+        grouped: ["Grouped by file names ending in _0 to _3.", "Группы по общему имени с окончаниями _0–_3."],
+        onebatch: ["Comparing this batch as one series.", "Сравниваем всю загрузку как одну серию."],
+        outside: ["Ungrouped files excluded from ZIP", "Вне серий, не войдут в ZIP"],
+        of: ["of", "из"],
+        thisSet: ["selected in this series", "выбрано в этой серии"],
+        lum: ["Brightness", "Яркость"],
+        contrast: ["Contrast", "Контраст"],
+        tech: ["Score", "Балл"],
+        lead: ["Top pick", "Основной кадр"],
+        altPick: ["Alternative", "Другой вариант"],
+        reserve: ["Reserve", "Резерв"],
+        chosen: ["Selected", "Выбрано"],
+        include: ["Select", "Выбрать"],
+        restore: ["Reset this series", "Сбросить выбор серии"],
+        zip: ["Download ZIP", "Скачать ZIP"],
+        packing: ["Packing…", "Упаковка…"],
+        zipFail: ["Could not read the originals. Add them again.", "Ошибка чтения. Заново добавь оригиналы."],
+        zipLimit: ["Use a smaller batch (ZIP limit 2 GB).", "Раздели файлы на части. Лимит ZIP 2 ГБ."],
+        pairInfo: [
+          "Brightness is the average on a 0–255 scale. Contrast is its standard deviation. The score uses a preview to estimate exposure, contrast and quiet space. The second pick also favors a different layout and colors.",
+          "Яркость — среднее от 0 до 255, контраст — разброс яркости. Балл учитывает свет, контраст и спокойные участки на миниатюре. Для второго кадра важны также отличия в композиции и цвете.",
+        ],
+        pairLimits: [
+          "These are suggestions, not sales forecasts. Check faces and hands at full size. The ZIP includes all selected originals, even those with technical warnings.",
+          "Это подсказка, а не прогноз продаж. Нажми на фото и проверь лица и руки. В ZIP войдут выбранные оригиналы из всех серий, включая кадры с замечаниями.",
+        ],
+        title: ["Image review", "Проверка изображений"],
+        sub: [
+          "Drop images here or choose a folder. Originals stay untouched.",
+          "Перетащи изображения сюда или выбери папку. Оригиналы останутся на месте.",
+        ],
+        privacy: ["On this device only", "Только на этом устройстве"],
+        settings: ["Check settings", "Настройки проверки"],
+        pick: ["Add images", "Добавить фото"],
+        folder: ["Open folder", "Открыть папку"],
+        export: ["Export report", "Скачать отчёт"],
+        close: ["Close", "Закрыть"],
+        prev: ["Previous image", "Предыдущее фото"],
+        next: ["Next image", "Следующее фото"],
+        zoom: ["Full screen · click to zoom", "На весь экран · клик для увеличения"],
+        decision: ["Manual decision", "Решение вручную"],
+        reset: ["Clear", "Очистить"],
+        demo: ["Try demo", "Демо"],
+        stop: ["Stop", "Остановить"],
+        minimum: ["Minimum resolution", "Минимальное разрешение"],
+        dups: ["Duplicates", "Дубликаты"],
+        off: ["Off", "Выкл."],
+        exact: ["Identical files", "Одинаковые файлы"],
+        near: ["Identical & similar", "Копии и похожие"],
+        tone: ["Check contrast and exposure", "Проверять контраст и экспозицию"],
+        apply: ["Apply settings", "Применить"],
+        limits: [
+          "Similar images are flagged by a visual fingerprint. Dark scenes and flat graphics can trigger warnings. Anatomy and AI artifacts require manual review or the optional Python app.",
+          "Похожие кадры определяются по визуальному отпечатку. Тёмные сцены и однотонная графика могут вызвать предупреждения. Анатомию и ИИ-артефакты проверяй вручную или в Python-приложении.",
+        ],
+        saveHint: [
+          "Includes all analyzed files, findings and manual decisions, even when filtered. Only the report is saved.",
+          "В отчёт войдут все проверенные файлы, замечания и твои решения независимо от фильтра. Скачается только отчёт.",
+        ],
+        hint: [
+          "← →   Browse images     ·     1   Keep     2   Review     3   Reject",
+          "← →   Листать     ·     1   Принять     2   Проверить     3   Отклонить",
+        ],
+        drop: ["Drop your images", "Отпусти изображения здесь"],
+        sample: ["Demo collection", "Демопримеры"],
+        batch: ["Your images", "Твои файлы"],
+        all: ["All", "Все"],
+        GOOD: ["Pass", "Готово"],
+        REVIEW: ["Review", "Проверить"],
+        BAD: ["Reject", "Брак"],
+        ERROR: ["Error", "Ошибка"],
+        issues: ["Flagged", "Замечания"],
+        errors: ["Errors", "Ошибки"],
+        auto: ["Automatic", "Автооценка"],
+        keep: ["Keep", "Принять"],
+        manual: ["Manual decision", "Ручная оценка"],
+        clean: [
+          "No issues found in the selected technical checks.",
+          "По выбранным техническим критериям замечаний нет.",
+        ],
+        small: ["Below the resolution threshold", "Разрешение ниже порога"],
+        flat: ["Very low contrast", "Очень низкий контраст"],
+        dark: ["Most pixels are near black", "Почти все пиксели чёрные"],
+        light: ["Most pixels are near white", "Почти все пиксели белые"],
+        same: ["Identical file", "Точная копия"],
+        similar: ["Visually similar", "Похожий кадр"],
+        error: [
+          "Cannot decode the file. Check its format or try a fresh copy.",
+          "Файл не читается. Проверь формат или попробуй другую копию.",
+        ],
+        empty: ["Add JPG, PNG, WebP, BMP or AVIF images", "Добавь JPG, PNG, WebP, BMP или AVIF"],
+        none: ["No images match this filter", "По этому фильтру файлов нет"],
+        done: ["Checked", "Проверено"],
+        cancel: ["Stopped", "Остановлено"],
+        wait: ["Checking", "Проверка"],
+        sure: [
+          "Clear these results and manual decisions? Your files will stay in place.",
+          "Очистить результаты и ручные оценки? Исходные файлы останутся на месте.",
+        ],
+        info: ["Local checks only · No anatomy analysis", "Локальная проверка · Без анализа анатомии"],
+        skip: ["Unsupported files skipped", "Пропущено файлов неподдерживаемых форматов"],
+        unavailable: [
+          "Exact matching unavailable in this browser",
+          "В этом браузере сверка точных копий недоступна",
+        ],
+        limit: ["Minimum", "Минимум"],
+        busy: ["Reading test patterns…", "Создаю тестовые примеры…"],
+        changed: ["Manual decision saved for this session", "Решение сохранено до закрытия страницы"],
+        open: ["Click to inspect at full size", "Нажми для просмотра в полном размере"],
+      };
+      const icons = {
+        lock: "M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3 M12 14v3",
+        settings: "M3 7h3m4 0h11M3 17h11m4 0h3 M6 4h4v6H6z M14 14h4v6h-4z",
+        folder: "M3 6a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z M3 10h18",
+        plus: "M12 4v16M4 12h16",
+        down: "M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4",
+        prev: "m15 6-6 6 6 6",
+        next: "m9 6 6 6-6 6",
+        expand: "M4 9V4h5M15 4h5v5M4 15v5h5m6 0h5v-5",
+        photo: "M3 4h18v16H3z M3 16l5-5 5 5 3-3 5 5 M15 8h1v1h-1z",
+        close: "M5 5l14 14M19 5 5 19",
+      };
+      let lang = navigator.language.startsWith("ru") || navigator.language.startsWith("uk") ? 1 : 0;
+      const t = (k) => strings[k][lang];
+      function label(el, text) {
+        el.replaceChildren();
+        if (el.dataset.icon) {
+          const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+          svg.setAttribute("viewBox", "0 0 24 24");
+          svg.setAttribute("aria-hidden", "true");
+          const path = document.createElementNS(svg.namespaceURI, "path");
+          path.setAttribute("d", icons[el.dataset.icon]);
+          svg.append(path);
+          el.append(svg);
+        }
+        if (text) el.append(document.createTextNode(text));
+      }
+      function translate() {
+        document.documentElement.lang = lang ? "ru" : "en";
+        $("lang").textContent = lang ? "EN" : "RU";
+        document.querySelectorAll("[data-t],[data-icon],[data-label]").forEach((el) => {
+          if (el.dataset.t || el.dataset.icon) label(el, el.dataset.t ? t(el.dataset.t) : "");
+          if (el.dataset.label) {
+            el.title = t(el.dataset.label);
+            el.setAttribute("aria-label", el.title);
+          }
+        });
+        $("decision").replaceChildren(
+          ...["auto", "keep", "REVIEW", "BAD"].map(
+            (k, i) => new Option(t(k), ["", "GOOD", "REVIEW", "BAD"][i]),
+          ),
+        );
+      }
+
+      let rows = [],
+        selected = null,
+        filter = "all",
+        demo = false,
+        running = false,
+        stop = false,
+        skipped = 0,
+        previewUrl = "",
+        options = { mp: 4, sim: "near", tone: true };
+      const flags = ["all", "GOOD", "REVIEW", "BAD", "ERROR"];
+      const statusOf = (r) => r.override || r.auto;
+      const visible = () =>
+        rows.filter((r) => (filter === "picks" ? best(r) : filter === "all" || statusOf(r) === filter));
+      function canvas(w, h) {
+        const c = document.createElement("canvas");
+        c.width = w;
+        c.height = h;
+        return c;
+      }
+      async function inspect(file, detailed = false) {
+        const r = {
+          file,
+          name: file.webkitRelativePath || file.name,
+          bytes: file.size,
+          override: "",
+          issues: [],
+          auto: "ERROR",
+          w: 0,
+          h: 0,
+        };
+        let bitmap;
+        try {
+          bitmap = await createImageBitmap(file);
+          r.w = bitmap.width;
+          r.h = bitmap.height;
+          const c = canvas(160, 120),
+            ctx = c.getContext("2d", { willReadFrequently: true });
+          ctx.fillStyle = "#ccc";
+          ctx.fillRect(0, 0, 160, 120);
+          const scale = Math.max(160 / r.w, 120 / r.h);
+          ctx.drawImage(bitmap, (160 - r.w * scale) / 2, (120 - r.h * scale) / 2, r.w * scale, r.h * scale);
+          r.thumb = c.toDataURL("image/jpeg", 0.78);
+          const p = canvas(96, 96),
+            g = p.getContext("2d", { willReadFrequently: true });
+          g.fillStyle = "#ccc";
+          g.fillRect(0, 0, 96, 96);
+          g.imageSmoothingQuality = "high";
+          g.drawImage(bitmap, 0, 0, 96, 96);
+          let human = null;
+          if (detailed) {
+            try {
+              human = await localVision(bitmap, r.w, r.h);
+            } catch {
+              failedEngine = true;
+            }
+            r.visionFailed = !human;
+          }
+          bitmap.close();
+          bitmap = null;
+          const data = g.getImageData(0, 0, 96, 96).data;
+          let sum = 0,
+            squares = 0,
+            black = 0,
+            white = 0;
+          for (let i = 0; i < data.length; i += 4) {
+            const y = 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2];
+            sum += y;
+            squares += y * y;
+            black += y < 10;
+            white += y > 245;
+          }
+          const n = data.length / 4;
+          r.sd = Math.sqrt(Math.max(0, squares / n - (sum / n) ** 2));
+          r.dark = black / n;
+          r.light = white / n;
+          r.frame = measureFrame(data, r, sum / n);
+          r.frame.scene = sceneMap(data, r.frame);
+          r.comp = describeComposition(r, human);
+          r.luma=lightProfile(data,human,r.w,r.h);
+          r.portrait=human?.face?.portrait??null;
+          const mini = canvas(9, 8).getContext("2d");
+          mini.imageSmoothingQuality = "high";
+          mini.drawImage(p, 0, 0, 9, 8);
+          const px = mini.getImageData(0, 0, 9, 8).data;
+          const l = (i) => px[i * 4] + px[i * 4 + 1] * 2 + px[i * 4 + 2];
+          r.hash = 0n;
+          for (let i = 0; i < 72; i++) if (i % 9 !== 8) r.hash = (r.hash << 1n) | BigInt(l(i) > l(i + 1));
+          if (globalThis.crypto?.subtle) {
+            const sha = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
+            r.digest = Array.from(new Uint8Array(sha), (v) => v.toString(16).padStart(2, "0")).join("");
+          }
+          r.auto = "GOOD";
+        } catch {
+          r.auto = "ERROR";
+          r.issues = ["error"];
+        } finally {
+          bitmap?.close();
+        }
+        return r;
+      }
+      // The same whole-frame sample as the tonal check. Block scores never modify QC.
+      function measureFrame(pixels, r, mean) {
+        const tiles = new Float32Array(144),
+          colors = new Float32Array(288);
+        const sums = new Float64Array(64),
+          sq = new Float64Array(64);
+        for (let i = 0; i < 9216; i++) {
+          const x = i % 96,
+            y = Math.floor(i / 96),
+            a = 4 * i;
+          const red = pixels[a],
+            green = pixels[a + 1],
+            blue = pixels[a + 2];
+          const lum = 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+          const k = (y >> 3) * 12 + (x >> 3);
+          tiles[k] += lum / 64;
+          colors[k * 2] += (red - green) / 64;
+          colors[k * 2 + 1] += (blue - green) / 64;
+          const j = Math.floor(y / 12) * 8 + Math.floor(x / 12);
+          sums[j] += lum / 144;
+          sq[j] += (lum * lum) / 144;
+        }
+        let quiet = 0,
+          local = 0;
+        for (let i = 0; i < 64; i++) {
+          const deviation = Math.sqrt(Math.max(0, sq[i] - sums[i] ** 2));
+          if (deviation < 14 && sums[i] > 25 && sums[i] < 230) quiet++;
+          local += Math.min(1, deviation / 32) / 64;
+        }
+        const clamp = (x) => Math.min(1, Math.max(0, x));
+        // Broad plateau for intentional low/high key images, roll off extreme contrast.
+        const balance = clamp(Math.min(mean, 255 - mean) / 74);
+        const exposure = clamp(1 - 2.7 * (r.dark + r.light));
+        const range = clamp(Math.min(r.sd / 65, (115 - r.sd) / 35));
+        const space = clamp(quiet / 14) * clamp(r.sd / 35);
+        const score = 20 * balance + 20 * exposure + 35 * range + 10 * local + 15 * space;
+        return { mean, score, tiles, colors, quiet, parts:[20*balance,20*exposure,35*range,10*local,15*space] };
+      }
+      function difference(a, b) {
+        let diff = 0,
+          chroma = 0;
+        for (let i = 0; i < 144; i++) {
+          const rel = (r) => (r.frame.tiles[i] - r.frame.mean) / Math.max(16, r.sd);
+          diff += Math.abs(rel(a) - rel(b));
+          for (let j = 2 * i; j < 2 * i + 2; j++) chroma += Math.abs(a.frame.colors[j] - b.frame.colors[j]);
+        }
+        return 0.85 * Math.min(1, diff / 144) + 0.15 * Math.min(1, chroma / (288 * 45));
+      }
+      const compareNames = (a, b) => a.name.localeCompare(b.name, "en", { numeric: true });
+      const sat = (v) => Math.min(1, Math.max(0, v));
+      const horizontal = (x) => (x < 0.43 ? "left" : x > 0.57 ? "right" : "center");
+      const opposing = (a, b) => (a === "left" && b === "right") || (a === "right" && b === "left");
+      const signed = (v, limit) => (v < -limit ? "left" : v > limit ? "right" : "front");
+      let engine = null,
+        failedEngine = false;
+      function localVision(bitmap, w, h) {
+        if (failedEngine || !window.Worker || !window.OffscreenCanvas) return Promise.resolve(null);
+        if (!engine) {
+          const src = URL.createObjectURL(new Blob([$("embedded").textContent], { type: "text/javascript" }));
+          try {
+            engine = new Worker(src);
+          } finally {
+            URL.revokeObjectURL(src);
+          }
+        }
+        const ratio = Math.min(1, 768 / Math.max(w, h)),
+          c = canvas(Math.max(1, Math.round(w * ratio)), Math.max(1, Math.round(h * ratio)));
+        const ctx = c.getContext("2d", { willReadFrequently: true });
+        ctx.imageSmoothingQuality = "high";
+        ctx.fillStyle = "#ccc";
+        ctx.fillRect(0, 0, c.width, c.height);
+        ctx.drawImage(bitmap, 0, 0, c.width, c.height);
+        const data = ctx.getImageData(0, 0, c.width, c.height);
+        return new Promise((resolve) => {
+          const timeout = setTimeout(fail, 25000);
+          function fail() {
+            clearTimeout(timeout);
+            engine?.terminate();
+            engine = null;
+            failedEngine = true;
+            resolve(null);
+          }
+          engine.onerror = engine.onmessageerror = fail;
+          engine.onmessage = (e) => {
+            clearTimeout(timeout);
+            if (e.data.failure) {
+              fail();
+              return;
+            }
+            resolve(e.data);
+          };
+          engine.postMessage(data, [data.data.buffer]);
+        });
+      }
+      // Static visual structure. Locate groups of edges and colour contrast against the borders.
+      // Copy space needs a continuous 4 by 3 patch, not a few scattered areas.
+      function sceneMap(pixels, frame) {
+        const spread = new Float32Array(144),
+          edge = new Float32Array(144);
+        let border = [0, 0, 0],
+          n = 0;
+        const lum = (k) => pixels[4 * k] * 0.2126 + pixels[4 * k + 1] * 0.7152 + pixels[4 * k + 2] * 0.0722;
+        for (let i = 0; i < 9216; i++) {
+          const x = i % 96,
+            y = Math.floor(i / 96),
+            j = (y >> 3) * 12 + (x >> 3),
+            l = lum(i);
+          spread[j] += (l - frame.tiles[j]) ** 2 / 64;
+          if (x && y) edge[j] += (Math.abs(l - lum(i - 1)) + Math.abs(l - lum(i - 96))) / 128;
+        }
+        const color = (i) => [frame.tiles[i], frame.colors[2 * i], frame.colors[2 * i + 1]];
+        for (let i = 0; i < 144; i++)
+          if (i < 12 || i >= 132 || i % 12 === 0 || i % 12 === 11) {
+            const col = color(i);
+            for (let z = 0; z < 3; z++) border[z] += col[z];
+            n++;
+          }
+        const mass = [];
+        for (let i = 0; i < 144; i++) {
+          const c = color(i),
+            d = Math.hypot(...c.map((v, k) => (v - border[k] / n) * (k === 0 ? 0.6 : 1)));
+          const x = ((i % 12) + 0.5) / 12,
+            y = (Math.floor(i / 12) + 0.5) / 12;
+          const value =
+            (sat((d - 10) / 75) ** 2 * 0.52 + sat(edge[i] / 26) ** 1.5 * 0.48) *
+            (1 - 0.8 * ((x - 0.5) ** 2 + (y - 0.5) ** 2));
+          mass.push({ x, y, value });
+        }
+        const total = mass.reduce((sum, c) => sum + c.value, 0);
+        const x = mass.reduce((s, c) => s + c.x * c.value, 0) / (total || 1);
+        const width = total ? Math.sqrt(mass.reduce((s, c) => s + (c.x - x) ** 2 * c.value, 0) / total) : 0;
+        const patches = [];
+        for (let y = 0; y <= 9; y++)
+          for (let x = 0; x <= 8; x++) {
+            let sum = 0,
+              sq = 0,
+              rough = 0;
+            for (let i = 0; i < 3; i++)
+              for (let j = 0; j < 4; j++) {
+                const k = (y + i) * 12 + x + j;
+                sum += frame.tiles[k];
+                sq += frame.tiles[k] ** 2 + spread[k];
+                rough += edge[k];
+              }
+            const sd = Math.sqrt(Math.max(0, sq / 12 - (sum / 12) ** 2));
+            const merit = sat(1 - sd / 55 - rough / 300);
+            if (merit > 0.35) patches.push({ x: (x + 2) / 12, y: (y + 1.5) / 12, merit });
+          }
+        return { x: total > 1 ? x : 0.5, scale: width, patches };
+      }
+      function describeComposition(r, det) {
+        const scene = r.frame.scene,
+          points = det?.pts || [],
+          head = det?.face,
+          box = det?.faces[0];
+        const ok = (i, min = 0.33) =>
+          points[i]?.[2] >= min &&
+          points[i][0] >= 0 &&
+          points[i][0] <= 1 &&
+          points[i][1] >= 0 &&
+          points[i][1] <= 1;
+        const mid = (i, j) => (points[i][0] + points[j][0]) / 2;
+        const shoulders = ok(5, 0.25) && ok(6, 0.25);
+        const person = Boolean(
+          head ||
+            box ||
+            ((ok(0, 0.31) || ok(1) || ok(2)) && shoulders) ||
+            (ok(5) && ok(6) && (ok(11) || ok(12))),
+        );
+        const root = person ? (box?.[0] ?? (ok(0, 0.3) ? points[0][0] : mid(5, 6))) : scene.x;
+        const aligned = person && shoulders && Math.abs(root - mid(5, 6)) < 0.2;
+        // A weak but coherent head/shoulder pattern can shift the estimated focus.
+        // Never infer a gaze or label a person on this evidence alone.
+        const weak =
+          !person &&
+          [0, 1, 2, 3, 4, 5, 6].every((i) => ok(i, 0.175)) &&
+          points.slice(0, 7).reduce((s, a) => s + a[2], 0) / 7 > 0.215 &&
+          Math.abs(mid(1, 2) - mid(5, 6)) < 0.13 &&
+          points[5][1] + points[6][1] - points[1][1] - points[2][1] > 0.075 &&
+          Math.abs(points[5][0] - points[6][0]) > 0.032;
+        const x = aligned ? root * 0.5 + mid(5, 6) * 0.5 : weak ? 0.6 * mid(1, 2) + 0.4 * scene.x : root;
+        const side = horizontal(x);
+        let direction = "unknown",
+          source = "none",
+          yaw = null;
+        if (head) {
+          yaw = head.yaw;
+          direction = signed(yaw, 0.145);
+          source = "head";
+          const eyes = head.eyes;
+          if (eyes.length === 2 && Math.abs(eyes[0] - eyes[1]) < 0.125) {
+            direction = signed(yaw * 0.62 + (1.25 * (eyes[0] + eyes[1])) / 2, 0.105);
+            source = "eyes";
+          }
+        } else if (person && ok(0, 0.38) && ok(3, 0.32) && ok(4, 0.32)) {
+          const gap = Math.max((0.025 * r.h) / r.w, Math.abs(points[3][0] - points[4][0]));
+          yaw = (points[0][0] - mid(3, 4)) / gap;
+          direction = signed(yaw, 0.22);
+          source = "head";
+        }
+        let scale = head?.scale ?? (box ? 1.55 * box[2] : null);
+        if (scale === null && aligned && ok(0, 0.3))
+          scale = Math.max(0.01, Math.abs(points[0][1] - (points[5][1] + points[6][1]) / 2) * 1.15);
+        const shot =
+          scale == null ? "unknown" : scale >= 0.28 ? "closeShot" : scale >= 0.135 ? "medium" : "wide";
+        const patches = scene.patches
+          .map((b) => {
+            const faceBlock = det?.faces.some(
+              ([fx, fy, sz]) =>
+                Math.abs(fx - b.x) < 0.17 + ((sz * r.h) / r.w) * 0.62 && Math.abs(fy - b.y) < 0.13 + sz * 0.7,
+            );
+            return { ...b, score: faceBlock ? 0 : b.merit * (0.77 + 0.23 * sat(Math.abs(b.x - x) * 2)) };
+          })
+          .sort((a, b) => b.score - a.score);
+        const zone = patches[0]?.score > 0.35 ? patches[0] : null;
+        const copy = zone ? horizontal(zone.x) : "unknown";
+        const bones = [];
+        if (person && (!box || !ok(0, 0.25) || Math.abs(points[0][0] - box[0]) < 0.14)) {
+          for (const [a, b] of [
+            [5, 6],
+            [5, 7],
+            [7, 9],
+            [6, 8],
+            [8, 10],
+            [5, 11],
+            [6, 12],
+            [11, 13],
+            [12, 14],
+            [13, 15],
+            [14, 16],
+          ]) {
+            const dx = ok(a) && ok(b) ? ((points[b][0] - points[a][0]) * r.w) / r.h : 0;
+            const dy = ok(a) && ok(b) ? points[b][1] - points[a][1] : 0;
+            bones.push(Math.hypot(dx, dy) > 0.032 ? Math.atan2(dy, dx) : null);
+          }
+        }
+        return {
+          x,
+          side,
+          person,
+          source,
+          direction,
+          copy,
+          zone,
+          scale,
+          shot,
+          bones,
+          tilt: head?.tilt ?? null,
+          yaw,
+          backend: det?.backend || "visual",
+        };
+      }
+      const getSide = (r) => r.sideEdit || r.comp.side;
+      const getLook = (r) => r.lookEdit || r.comp.direction;
+      function poseChange(a, b) {
+        const moves = [];
+        for (let i = 0; i < a.bones.length; i++) {
+          if (a.bones[i] != null && b.bones[i] != null)
+            moves.push((1 - Math.cos(a.bones[i] - b.bones[i])) / 2);
+        }
+        if (a.tilt != null && b.tilt != null) moves.push(sat(Math.abs(a.tilt - b.tilt) / 0.65));
+        if (a.yaw != null && b.yaw != null) moves.push(sat(Math.abs(a.yaw - b.yaw) / 1.1));
+        return moves.length ? sat((1.7 * moves.reduce((s, v) => s + v, 0)) / moves.length) : 0;
+      }
+      function compareLayout(a, b) {
+        const x = a.comp,
+          y = b.comp;
+        const across = opposing(getSide(a), getSide(b));
+        const turn = opposing(getLook(a), getLook(b));
+        const space = opposing(x.copy, y.copy);
+        const scale =
+          x.scale && y.scale
+            ? sat(Math.abs(Math.log(x.scale / y.scale)) / 0.9)
+            : !x.person && !y.person
+              ? sat(Math.abs(a.frame.scene.scale - b.frame.scene.scale) * 6)
+              : 0;
+        const motion = poseChange(x, y);
+        const facing = turn
+          ? 1
+          : getLook(a) !== getLook(b) && ![getLook(a), getLook(b)].includes("unknown")
+            ? 0.45
+            : 0;
+        const bonus =
+          8 * sat(Math.abs(x.x - y.x) * 2.1) + 8 * facing + 6 * (space ? 1 : 0) + 6 * scale + 7 * motion;
+        return { across, turn, space, scale, motion, bonus };
+      }
+      let preferBright=true;
+      // Use unclipped midtones. Keep only scalar summaries, never image crops.
+      function lightProfile(data,det,w,h){
+        const face=det?.faces?.[0];
+        let scene=0,n=0,skin=0,m=0;
+        for(let i=0;i<9216;i++){
+          const k=4*i;
+          const y=.2126*data[k]+.7152*data[k+1]+.0722*data[k+2];
+          if (y>241) continue;
+          const val=Math.min(206,Math.max(14,y));
+          scene+=val;n++;
+          if(face && face[3]>=.7){
+            const dx=((i%96+.5)/96-face[0])*(w/h)/face[2];
+            const dy=((Math.floor(i/96)+.5)/96-face[1])/face[2];
+            if((dx/.38)**2+(dy/.46)**2<=1){skin+=val;m++}
+          }
+        }
+        return {mid:n?scene/n:0,face:m>=35?skin/m:null};
+      }
+      function rankLight(valid){
+        if(!preferBright||valid.length<2)return;
+        // Only compare face brightness when all candidates have a usable face area.
+        const useFace=valid.every(r=>r.luma?.face!=null);
+        for(const r of valid){
+          const mid=r.luma?.mid??r.frame.mean;
+          const level=useFace?.63*mid+.37*r.luma.face:mid;
+          // Stop rewarding extra light at the top end. Taper the preference for clipped frames.
+          const safe=Math.min(170,level)-Math.min(65,Math.max(0,r.light-.012)*350);
+          r.lightRank={useFace,level,safe,loss:0};
+        }
+        const suitable=valid.filter(r=>r.frame.score>=55&&r.sd>=12&&r.light<.16&&!r.issues.some(k=>['flat','dark','light'].includes(k)));
+        if(!suitable.length)return;
+        const reference=Math.max(...suitable.map(r=>r.lightRank.safe));
+        const weight=.52*Math.min(1,Math.max(.35,reference/105));
+        for(const r of valid){
+          const p=r.lightRank;
+          p.loss=Math.min(26,Math.max(0,reference-p.safe-2)*weight);
+        }
+      }
+      const lightLoss=r=>r.lightRank?.loss||0;
+      let preferPortrait=true;
+      const portraitDelta=r=>r.portraitRank?.total??0;
+      function rankPortrait(valid){
+        if(!preferPortrait)return;
+        const faces=valid.filter(r=>r.portrait && r.frame.score>=42 && r.sd>=5 &&
+          !r.issues.some(k=>['light','dark','flat'].includes(k)));
+        if(faces.length<2)return;
+        // Only compare left/right lip movement for similarly frontal poses.
+        const expressive=faces.filter(r=>r.portrait.relaxed!=null);
+        const frontal=expressive.every(r=>r.portrait.even!=null);
+        const expression=p=>frontal?.75*p.relaxed+.25*p.even:p.relaxed;
+        const avg=fn=>faces.reduce((s,r)=>s+fn(r.portrait),0)/faces.length;
+        const reference=avg(p=>p.soft),calm=expressive.length>1?expressive.reduce((s,r)=>s+expression(r.portrait),0)/expressive.length:null;
+        const bounded=(v,max)=>Math.min(max,Math.max(-max,v));
+        for(const r of faces){
+          const p=r.portrait;
+          const soft=bounded(16*(p.soft-reference),6);
+          const compareMouth=calm!==null&&p.relaxed!=null;
+          const mood=compareMouth?bounded(3*(expression(p)-calm),2):0;
+          r.portraitRank={soft,mood,total:soft+mood,frontal,compareMouth};
+        }
+      }
+      function setPortrait(flag){
+        preferPortrait=flag;
+        $("portraitMain").checked=$("portraitPair").checked=flag;
+        regroup();
+        if($("pairs").open)paintPair();else render(true);
+      }
+      $("portraitMain").onchange=e=>setPortrait(e.target.checked);
+      $("portraitPair").onchange=e=>setPortrait(e.target.checked);
+      const quality = (r) => r.frame.score - (r.issues.includes("small") ? 12 : 0) - lightLoss(r) + portraitDelta(r);
+      function setBright(flag){
+        preferBright=flag;
+        $("lightMain").checked=$("lightPair").checked=flag;
+        regroup();
+        if($("pairs").open)paintPair();else render(true);
+      }
+      $("lightMain").onchange=e=>setBright(e.target.checked);
+      $("lightPair").onchange=e=>setBright(e.target.checked);
+
+      function suggest(group) {
+        const valid = group.filter((r) => r.frame && r.auto !== "ERROR" && r.override !== "BAD");
+        const rank = (fn) => (a, b) => fn(b) - fn(a) || compareNames(a, b);
+        for(const r of group){delete r.lightRank;delete r.portraitRank;}
+        rankLight(valid);rankPortrait(valid);
+        const main = valid.sort(rank(quality))[0];
+        const trace=group.pickInfo={main,valid,others:[],strong:[],pool:[]};
+        if (!main) return [];
+        const others = valid.filter(
+          (r) => r !== main && !(main.digest && r.digest === main.digest) && difference(r, main) > 0.012,
+        );
+        trace.others=others; if (!others.length) return [main];
+        const layout = (r) => compareLayout(main, r);
+        const strong = others.filter(
+          (r) =>
+            r.frame.score >= 55 &&
+            quality(r) >= quality(main) - 15 &&
+            !r.issues.some((k) => ["flat", "dark", "light"].includes(k)),
+        );
+        trace.strong=strong; const choose = (set, why, fn) => {
+          const alt = set.sort(rank(fn))[0];
+          Object.assign(trace,{alt,pool:set,mode:why,score:fn});
+          alt.choice = why;
+          return [main, alt];
+        };
+        if (useLayout) {
+          const opp = strong.filter((r) => layout(r).across);
+          // Keep the best frame from each side when both sides are usable.
+          if (opp.length) return choose(opp, "opposite", quality);
+          const turns = strong.filter((r) => layout(r).turn);
+          if (turns.length) return choose(turns, "turn", quality);
+          const set = strong.length
+            ? strong
+            : others.filter(
+                (r) => r.frame.score >= 42 && !r.issues.some((k) => ["dark", "light", "flat"].includes(k)),
+              );
+          if (!set.length) return [main];
+          const chosen = choose(
+            set,
+            "variety",
+            (r) => 0.76 * quality(r) + 14 * difference(r, main) + 0.6 * layout(r).bonus,
+          );
+          const other = chosen[1],
+            d = layout(other);
+          other.choice = d.space
+            ? "copyAlt"
+            : d.scale > 0.55
+              ? "scaleAlt"
+              : d.motion > 0.28
+                ? "poseAlt"
+                : "variety";
+          return chosen;
+        }
+        return choose(others, "variety", (r) => 0.7 * quality(r) + 30 * difference(r, main));
+      }
+      let useLayout = true;
+
+      function layoutRow(r) {
+        const c = r.comp,
+          row = node("div", "compRow");
+        function setting(label, field, auto, choices) {
+          const wrapper = node("label", "compControl");
+          const sel = node("select");
+          sel.setAttribute("aria-label", label + " · " + r.file.name);
+          const word = (key) =>
+            t(
+              field === "lookEdit" && key === "left"
+                ? "toLeft"
+                : field === "lookEdit" && key === "right"
+                  ? "toRight"
+                  : key,
+            );
+          sel.add(new Option(word(auto), ""));
+          for (const key of choices) if (key !== auto) sel.add(new Option(word(key), key));
+          sel.value = r[field] || "";
+          const width = () =>
+            (sel.style.width = Math.max(46, Math.round(measureText(word(sel.value || auto))) + 27) + "px");
+          sel.title = label + " · " + word(auto) + " (" + t("auto") + ")";
+          if (r[field]) sel.className = "edited";
+          sel.onchange = () => {
+            if (sel.value) r[field] = sel.value;
+            else delete r[field];
+            const index = series[currentGroup].indexOf(r),
+              focus = field === "sideEdit" ? 0 : 1;
+            regroup();
+            paintPair();
+            $("pairgrid").children[index].querySelectorAll("select")[focus].focus({ preventScroll: true });
+          };
+          wrapper.append(node("span", "", label), sel);
+          row.append(wrapper);
+          width();
+        }
+        function measureText(s) {
+          const ctx = canvas(1, 1).getContext("2d");
+          ctx.font = "600 12px Arial";
+          return ctx.measureText(s).width;
+        }
+        setting(t(c.person ? "subject" : "focusArea"), "sideEdit", c.side, ["left", "center", "right"]);
+        setting(
+          t(c.source === "eyes" ? "gaze" : c.source === "head" ? "head" : "direction"),
+          "lookEdit",
+          c.direction,
+          ["left", "front", "right", "unknown"],
+        );
+        const add = (a, b) => {
+          const chip = node("span", "metaChip", a + " ");
+          chip.append(node("b", "", t(b)));
+          row.append(chip);
+        };
+        add(t("space"), c.copy);
+        if (c.shot !== "unknown") add(t("shot"), c.shot);
+        return row;
+      }
+      $("layoutMode").onchange = () => {
+        useLayout = $("layoutMode").checked;
+        regroup();
+        paintPair();
+      };
+
+      let series = [],
+        currentGroup = 0,
+        manualSeries = false;
+      const best = (r) =>
+        Boolean(r.group) &&
+        r.auto !== "ERROR" &&
+        r.override !== "BAD" &&
+        (r.pairManual ?? Boolean(r.recommend));
+      function regroup() {
+        const groups = new Map();
+        for (const r of rows) {
+          r.recommend = 0;
+          r.choice = "";
+          r.group = null; delete r.lightRank;delete r.portraitRank;
+          const match = r.name.match(/^(.+)_([0-3])\.[^.]+$/i);
+          if (!match) continue;
+          if (!groups.has(match[1])) groups.set(match[1], []);
+          groups.get(match[1]).push(r);
+        }
+        series = Array.from(groups.values()).filter(
+          (g) =>
+            g.length >= 2 &&
+            g.length <= 4 &&
+            new Set(g.map((r) => r.name.match(/_([0-3])\.[^.]+$/)[1])).size === g.length,
+        );
+        manualSeries = !series.length && rows.length >= 2 && rows.length <= 4;
+        if (manualSeries) series = [rows.slice()];
+        for (const g of series) {
+          g.sort(compareNames);
+          for (const r of g) r.group = g;
+          suggest(g).forEach((r, i) => (r.recommend = i + 1));
+        }
+        if (!series.length) currentGroup = 0;
+        if (filter === "picks" && !rows.some(best)) filter = "all";
+      }
+            // The comparisons below read the actual candidate pool and ranking function from suggest().
+      const local=(ru,en)=>lang?ru:en;
+      const pts=(n,decimals=1)=>n.toFixed(decimals).replace('.',lang?',':'.');
+      const signedPts=n=>(Math.abs(n)<.005?'':n<0?'−':'+')+pts(Math.abs(n),2);
+      function scoreTable(r){
+        const box=node('div','points');
+        const labels=local(['Баланс яркости','Света и тени','Контраст','Местный контраст','Спокойный фон'],
+                           ['Brightness balance','Shadow and highlight detail','Contrast','Local contrast','Quiet areas']);
+        const max=[20,20,35,10,15];
+        r.frame.parts.forEach((v,i)=>{
+          const line=node('div'),track=node('span','track'),bar=node('i');
+          bar.style.width=100*v/max[i]+'%';track.append(bar);track.setAttribute('aria-hidden','true');
+          line.append(node('span','',labels[i]),track,node('b','',pts(v)+' / '+max[i]));box.append(line);
+        });
+        return box;
+      }
+      function explanationReport(r){
+        const result=explain(r);
+        return result.title+" · "+[result.text,...result.notes].join(" ");
+      }
+      function explain(r){
+        const g=r.group,{main,alt,valid,others,strong,pool,mode,score}=g.pickInfo;
+        const id=a=>'№'+(g.indexOf(a)+1);
+        const q=a=>pts(quality(a),2);
+        const edge=(a,b)=>{const n=quality(a)-quality(b);return n<.01?local('менее 0,01','less than 0.01'):pts(n,2)};
+        const notes=[];
+        if(!r.frame||r.auto==='ERROR')return {title:t('ERROR'),text:t('error'),notes};
+        const small=r.issues.includes('small');
+        const factors=local(['баланс яркости','свет и тени','контраст','местный контраст','спокойный фон','разрешение','яркость с учётом пересветов','более мягкий свет на лице','более спокойная мимика'],
+          ['brightness balance','shadow and highlight detail','contrast','local contrast','quiet areas','resolution','brightness with highlight protection','softer facial lighting','a more relaxed expression']);
+        const advantage=(a,b)=>{
+          const parts=x=>[...x.frame.parts,x.issues.includes('small')?-12:0,-lightLoss(x),x.portraitRank?.soft||0,x.portraitRank?.mood||0];
+          const delta=parts(a).map((v,i)=>v-parts(b)[i]);
+          return factors[delta.indexOf(Math.max(...delta))];
+        };
+        let title=r.recommend===1?t('lead'):r.recommend===2?t(r.choice||'altPick'):t('reserve');
+        let text='';
+        const equal=local('При равных баллах порядок определило имя файла.','The file name broke a tie.');
+        const position=a=>getSide(a)==='left'?local('слева','left'):local('справа','right');
+        const looking=a=>getLook(a)==='left'?local('влево','left'):local('вправо','right');
+        const issue=r.issues.find(k=>['flat','dark','light'].includes(k));
+        if(r.override==='BAD'){
+          title=t('BAD');text=local('Кадр отклонён вручную и исключён из отбора.','Rejected manually and excluded from selection.');
+        }else if(r===main){
+          const next=valid[1];
+          if(!next)text=local('Единственный доступный кадр в серии.','The only eligible image in this series.');
+          else if(quality(main)===quality(next))text=local('Одинаковый балл с '+id(next)+'. Первым идёт по имени файла.','Tied with '+id(next)+' and came first by file name.');
+          else{
+            const factor=advantage(main,next);
+            text=local('Лучший балл в серии. Главное преимущество перед '+id(next)+' — '+factor+'.',
+                       'Highest in the series. Biggest advantage over '+id(next)+' — '+factor+'.');
+            notes.push(local('С учётом поправок у '+id(main)+' '+q(main)+', у ближайшего конкурента '+id(next)+' '+q(next)+'.',
+                             'After adjustments, '+id(main)+' scored '+q(main)+' and the runner-up '+id(next)+' scored '+q(next)+'.'));
+          }
+          if(!alt)notes.push(local('Другого подходящего кадра для пары нет. Причины указаны под остальными кадрами.','No other frame qualified for the pair. See the other cards for reasons.'));
+        }else if(!others.includes(r)){
+          text=main.digest&&r.digest===main.digest?local('Точная копия основного кадра '+id(main)+'.','Exact copy of the main pick '+id(main)+'.'):
+            local('Почти не отличается от '+id(main)+' по распределению света и цвета.','Light and color are almost identical to '+id(main)+'.');
+        }else if(useLayout&&issue){
+          text=t(issue)+'. '+local('Такой кадр не подходит для второго места.','Excluded from the second pick.');
+        }else if(useLayout&&!pool.includes(r)&&!strong.includes(r)){
+          if(!strong.length||r.frame.score<55){
+            const min=strong.length?55:42;
+            text=local('Балл '+pts(r.frame.score)+' ниже порога '+min+' для второго кадра.','Score of '+pts(r.frame.score)+' falls below the second-pick threshold of '+min+'.');
+          }else text=local('Отставание от '+id(main)+' больше 15 баллов с учётом поправок.','More than 15 adjusted points behind '+id(main)+'.');
+        }else if(!pool.includes(r)){
+          text=mode==='opposite'?local('Приоритет у '+id(alt)+' — объект с другой стороны относительно '+id(main)+'.','Priority went to '+id(alt)+' for placing the subject opposite '+id(main)+'.'):
+                 local('Кадр '+id(alt)+' лучше дополняет '+id(main)+' за счёт противоположного направления.','Frame '+id(alt)+' complements '+id(main)+' with the opposite facing direction.');
+        }else{
+          const other=r===alt?pool[1]:alt;
+          if(mode==='opposite'||mode==='turn'){
+            if(r===alt){
+              if(mode==='opposite'){
+                const what=main.comp.person&&r.comp.person?local('Объект','Subject'):local('Акцент','Focus');
+                text=local(what+' '+position(r)+', а в '+id(main)+' — '+position(main)+'.',what+' on the '+position(r)+', versus the '+position(main)+' in '+id(main)+'.');
+              }else{
+                const what=r.lookEdit||main.lookEdit||r.comp.source!==main.comp.source?local('Направление','Facing'):
+                   r.comp.source==='eyes'?local('Взгляд','Gaze'):local('Поворот лица','Head turned');
+                text=local(what+' '+looking(r)+', а в '+id(main)+' — '+looking(main)+'.',what+' '+looking(r)+', versus '+looking(main)+' in '+id(main)+'.');
+              }
+              if(other&&quality(alt)>quality(other))text+=local(' Отрыв от '+id(other)+' — '+edge(alt,other)+' б.',' Ahead of '+id(other)+' by '+edge(alt,other)+' points.');
+            }else if(quality(r)===quality(alt))text=equal;
+            else text=local((mode==='turn'?'Тот же поворот':'Та же сторона')+', что у '+id(alt)+'. Преимущество '+id(alt)+' — '+advantage(alt,r)+'.',
+                            'Same '+(mode==='turn'?'direction':'side')+' as '+id(alt)+'. Its higher score came mainly from '+advantage(alt,r)+'.');
+            if(other && Math.abs(quality(other)-quality(r))<.5 && quality(other)!==quality(r))
+              notes.push(local('Баллы почти равны. Перед окончательным выбором сравни оба кадра в полном размере.','Nearly tied. Compare both images at full size before deciding.'));
+            if(other)notes.push(quality(other)===quality(r)?equal:
+              local('Среди подходящих вариантов '+id(r)+' получил '+q(r)+', а '+id(other)+' получил '+q(other)+'.',
+                    'Among matching candidates, '+id(r)+' scored '+q(r)+' and '+id(other)+' scored '+q(other)+'.'));
+            notes.push(local('В приоритете кадры от 55 баллов с отставанием от основного не более чем на 15 по итоговой оценке.',
+              'Priority requires at least 55 points and a gap of at most 15 after adjustments.'));
+          }else{
+            const components=a=>useLayout?[.76*quality(a),14*difference(a,main),.6*compareLayout(main,a).bonus]:
+                                          [.7*quality(a),30*difference(a,main)];
+            const values=components(r);
+            const calc=local('Для пары с '+id(main)+' учитываем качество ('+pts(values[0])+'), отличия света и цвета ('+pts(values[1])+')',
+                             'Pairing with '+id(main)+' uses quality ('+pts(values[0])+'), tonal and color differences ('+pts(values[1])+')');
+            notes.push(calc+(useLayout?local(' и композицию (',' and composition (')+pts(values[2])+')':'')+' = '+pts(score(r))+'.');
+            if(other){
+              const runner=r===alt?other:r;
+              const delta=components(alt).map((v,i)=>v-components(runner)[i]);
+              const reason=local([advantage(alt,runner),'различия в свете и цвете','различия в композиции'],
+                                 [advantage(alt,runner),'differences in light and color','composition differences'])[delta.indexOf(Math.max(...delta))];
+              text=score(alt)===score(runner)?equal:r===alt?
+                 local('Лучше дополняет '+id(main)+', чем '+id(runner)+'. Решающий фактор — '+reason+'.',
+                       'Pairs better with '+id(main)+' than '+id(runner)+' does. The main advantage was '+reason+'.'):
+                 local('В паре с '+id(main)+' уступает '+id(alt)+'. Главное преимущество '+id(alt)+' — '+reason+'.',
+                       'Paired with '+id(main)+', it trails '+id(alt)+'. The main advantage of '+id(alt)+' was '+reason+'.');
+              notes.push(local('Итог для '+id(other)+' в паре с тем же кадром — '+pts(score(other))+'.','Score for '+id(other)+' with the same main pick — '+pts(score(other))+'.'));
+            }else text=local('Единственный подходящий вариант в пару к '+id(main)+'.','The only qualifying alternative to '+id(main)+'.');
+            if(r===alt&&r.choice!=='variety')notes.push(t(r.choice)+' '+local('по сравнению с ','compared with ')+id(main)+'.');
+          }
+        }
+        if(r!==main && (r===alt||pool.includes(r)) && useLayout && mode==='variety' && main.comp.copy!=='unknown' && r.comp.copy!=='unknown' && r.comp.copy!==main.comp.copy){
+          const where=a=>a.comp.copy==='center'?local('по центру','in the center'):local(a.comp.copy==='left'?'слева':'справа',a.comp.copy==='left'?'on the left':'on the right');
+          notes.push(local('У '+id(r)+' есть место для текста '+where(r)+', у '+id(main)+' — '+where(main)+'.',
+                           'Room for text '+where(r)+' in '+id(r)+' and '+where(main)+' in '+id(main)+'.'));
+        }
+        if(r.lightRank){
+          const l=r.lightRank;
+          const base=l.useFace?local('с учётом области лица','including the face region'):local('по всему кадру','across the frame');
+          notes.push(local('Яркость средних тонов '+base+' — '+pts(l.level)+' из 255. Доля почти белых пикселей — '+pts(100*r.light)+'%.',
+                           'Midtone brightness '+base+' is '+pts(l.level)+' out of 255. Near-white pixels account for '+pts(100*r.light)+'%.'));
+        }
+        if(preferPortrait && r.override!=='BAD'){
+          const pr=r.portraitRank;
+          if(pr){
+            const soft=pr.soft,mood=pr.mood;
+            if(!pr.compareMouth)notes.push(local('Поправка за мягкость света на лице — '+signedPts(soft)+'. Для сравнения мимики недостаточно хорошо видимых лиц.',
+              'Soft lighting adjustment — '+signedPts(soft)+'. Too few clear views to compare expressions.'));
+            else notes.push(local('По сравнению с другими портретами в серии мягкость света на лице даёт '+signedPts(soft)+', спокойная мимика — '+signedPts(mood)+'.',
+              'Compared with the other portraits, soft facial lighting contributes '+signedPts(soft)+' and relaxed expression contributes '+signedPts(mood)+'.'));
+            if(pr.compareMouth&&!pr.frontal)notes.push(local('Из-за поворота головы разницу между уголками губ не учитываем.',
+              'The head angle makes lip-corner symmetry unreliable, so it is excluded.'));
+          }else if(r.comp?.person||r.group.some(a=>a.portrait)){
+            notes.push(local('Без портретной поправки. Для сравнения нужны хотя бы два подходящих кадра с хорошо различимым главным лицом.',
+              'No portrait adjustment. At least two suitable frames need a clearly visible main face.'));
+          }
+        }
+        if(r.lightRank||r.portraitRank||small){
+          const formula=[pts(r.frame.score,2)+local(' за качество',' for quality')];
+          if(small)formula.push(local('− 12 за размер','− 12 for resolution'));
+          if(lightLoss(r)>.0049)formula.push('− '+pts(lightLoss(r),2)+local(' за тон и пересветы',' for tone and highlights'));
+          if(r.portraitRank)formula.push(signedPts(portraitDelta(r))+local(' за портрет',' for portrait'));
+          notes.push(local('Итог для отбора — ','Ranking score — ')+formula.join(' ')+' = '+q(r)+'.');
+        }
+        if(r.sideEdit||r.lookEdit)notes.push(local('Положение или направление задано вручную.','Position or direction was set manually.'));
+        if(r.pairManual!==undefined&&r.override!=='BAD'){
+          notes.unshift(local('Автоматическая оценка. ','Automatic assessment. ')+title+' · '+text);
+          title=r.pairManual?local('Выбрано вручную','Selected manually'):local('Снято вручную','Removed manually');
+          text=local('Рекомендация программы — ','App recommendation — ')+(r.recommend===1?t('lead'):r.recommend===2?t('altPick'):t('reserve')).toLowerCase()+'.';
+        }
+        return {title,text,notes};
+      }
+
+      function paintPair() {
+        const group = series[currentGroup];
+        const pack = rows.filter(best);
+        $("layoutMode").checked = useLayout; $("lightPair").checked=preferBright; $("portraitPair").checked=preferPortrait;
+        $("visionWarning").hidden = !group.some((r) => r.visionFailed);
+        const cards = $("pairgrid");
+        cards.replaceChildren();
+        $("pairback").disabled = currentGroup === 0;
+        $("pairforward").disabled = currentGroup >= series.length - 1;
+        $("paircount").textContent = t("set") + " " + (currentGroup + 1) + " / " + series.length;
+        const excluded = rows.filter((r) => !r.group).length;
+        $("pairhint").textContent =
+          (manualSeries ? t("onebatch") : t("grouped")) +
+          (excluded ? " · " + t("outside") + " " + excluded : "");
+        for (const r of group) {
+          const chosen = best(r),
+            panel = node("article", "paircard" + (chosen ? " picked" : ""));
+          const hero = node("button", "pairphoto");
+          if (r.frame && r.auto !== "ERROR") {
+            const im = node("img");
+            im.alt = r.name;
+            im.src = URL.createObjectURL(r.file);
+            im.onload = im.onerror = () => URL.revokeObjectURL(im.src);
+            hero.append(im);
+            hero.title = t("open");
+            hero.onclick = () => {
+              $("big").src = URL.createObjectURL(r.file);
+              $("big").alt = r.name;
+              $("big").className = "fit";
+              $("zoom").showModal();
+            };
+          } else {
+            hero.textContent = t("ERROR");
+            hero.disabled = true;
+          }
+          const body = node("div", "pairbody"),
+            line = node("div", "between");
+          const file = node("span", "pairname", r.name.split("/").pop());
+          file.title = r.name;
+          line.append(node("b","numberTag", "№"+(group.indexOf(r)+1)),file,badge(r));
+          body.append(line);
+          const metrics = node("div", "metrics");
+          if (r.frame && r.auto !== "ERROR") {
+            for (const [key, num] of [
+              ["lum", Math.round(r.frame.mean)],
+              ["contrast", Math.round(r.sd)],
+              ["tech", pts(r.frame.score,2) + "/100"],
+              ...((preferBright||r.portraitRank)?[["rankScore",pts(quality(r),2)]]:[]),
+              ...(r.portraitRank?[["portraitMode",signedPts(portraitDelta(r))]]:[]),
+            ]) {
+              const part = node("div",key==="rankScore"?"adjusted":"");
+              part.append(node("small", "", t(key)), node("strong", "", String(num)));
+              metrics.append(part);
+            }
+          }
+          const toggle = node("button", "pairtoggle", chosen ? "✓  " + t("chosen") : t("include"));
+          toggle.setAttribute("aria-pressed", String(chosen));
+          toggle.disabled = r.auto === "ERROR" || r.override === "BAD";
+          toggle.onclick = () => {
+            r.pairManual = !chosen;
+            paintPair();
+            $("pairgrid")
+              .children[group.indexOf(r)].querySelector(".pairtoggle")
+              .focus({ preventScroll: true });
+          };
+          const info=explain(r);
+          const bottom=node("div","between reasonBar");
+          const detail=node("button","explanation",lang?"Как посчитано":"Score details");
+          detail.setAttribute("aria-label",detail.textContent+" · "+r.name);
+          const content=node("div","evidence");
+          for(const sentence of info.notes)content.append(node("p","",sentence));
+          if(r.frame && r.auto!=="ERROR")content.append(scoreTable(r));
+          content.id="calc-"+group.indexOf(r);
+          detail.setAttribute("aria-controls",content.id);
+          detail.setAttribute("aria-expanded","false");
+          detail.hidden=!content.childElementCount;
+          bottom.append(node("strong","why",info.title),detail,toggle);
+          body.append(metrics);
+          if(r.comp && useLayout)body.append(layoutRow(r));
+          body.append(node("div","explainLine",info.text),bottom);
+          body.append(content);
+          content.hidden=true;
+          detail.onclick=()=>{
+            content.hidden=!content.hidden;
+            detail.setAttribute("aria-expanded",String(!content.hidden));
+            if(!content.hidden){
+              const d=$("pairs"),gap=content.getBoundingClientRect().bottom-d.querySelector(".pairfoot").getBoundingClientRect().top+12;
+              if(gap>0)d.scrollTop+=Math.min(gap,Math.max(0,detail.getBoundingClientRect().top-d.getBoundingClientRect().top-15));
+            }
+          };
+          panel.append(hero, body);
+          cards.append(panel);
+        }
+        $("pairdownload").disabled = !pack.length||packing;
+        $("pairdownload").textContent = t("zip") + " · " + pack.length;
+        $("pairmessage").textContent =
+          group.filter(best).length + " " + t("of") + " " + group.length + " · " + t("thisSet");
+        $("pairerror").hidden = true;
+      }
+      $("pairbutton").onclick = () => {
+        if (!series.length) return;
+        currentGroup = Math.max(0, series.indexOf(selected?.group));
+        paintPair();
+        $("pairs").showModal();
+        $("pairs").scrollTop = 0;
+      };
+      $("pairs").onclose = () => {
+        $("pairgrid").replaceChildren();
+        if (filter === "picks" && !rows.some(best)) filter = "all";
+        render(true);
+      };
+      $("pairback").onclick = () => {
+        currentGroup--;
+        paintPair();
+      };
+      $("pairforward").onclick = () => {
+        currentGroup++;
+        paintPair();
+      };
+      $("pairrestore").onclick = () => {
+        for (const r of series[currentGroup]) {
+          delete r.pairManual;
+          delete r.sideEdit;
+          delete r.lookEdit;
+        }
+        regroup();
+        paintPair();
+      };
+      $("pairclose").onclick = () => $("pairs").close();
+      $("showpicks").onclick = () => {
+        filter = filter === "picks" ? "all" : "picks";
+        render(true);
+      };
+      // Standard ZIP (store), original bytes. Read chunks for CRC, avoid copying the entire batch.
+      async function writeZip(picks) {
+        if (
+          !picks.length ||
+          picks.length > 65535 ||
+          picks.reduce((n, r) => n + r.file.size + 2048, 0) > 2_000_000_000
+        )
+          throw Error("limit");
+        const crcTable = Uint32Array.from({ length: 256 }, (_, c) => {
+          for (let i = 0; i < 8; i++) c = (c >>> 1) ^ (c & 1 ? 0xedb88320 : 0);
+          return c >>> 0;
+        });
+        const files = [],
+          directory = [],
+          enc = new TextEncoder(),
+          used = new Set();
+        let offset = 0,
+          dirSize = 0;
+        for (const r of picks) {
+          let name = r.file.name.replace(/[\\/:*?"<>|\x00-\x1f]/g, "_"),
+            base = name,
+            i = 1;
+          while (used.has(name.toLowerCase())) name = ++i + "_" + base;
+          used.add(name.toLowerCase());
+          const utf = enc.encode(name),
+            f = r.file;
+          if (utf.length > 900) throw Error("limit");
+          let crc = -1;
+          for (let pos = 0; pos < f.size; pos += 1048576) {
+            const part = new Uint8Array(await f.slice(pos, pos + 1048576).arrayBuffer());
+            for (const byte of part) crc = (crc >>> 8) ^ crcTable[(crc ^ byte) & 255];
+          }
+          const header = new Uint8Array(30),
+            v = new DataView(header.buffer);
+          v.setUint32(0, 0x04034b50, true);
+          v.setUint16(4, 20, true);
+          v.setUint16(6, 0x800, true);
+          const d = new Date(f.lastModified);
+          v.setUint16(10, (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1), true);
+          v.setUint16(
+            12,
+            ((Math.max(1980, d.getFullYear()) - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate(),
+            true,
+          );
+          v.setUint32(14, ~crc, true);
+          v.setUint32(18, f.size, true);
+          v.setUint32(22, f.size, true);
+          v.setUint16(26, utf.length, true);
+          files.push(header, utf, f);
+          const dir = new Uint8Array(46),
+            dv = new DataView(dir.buffer);
+          dv.setUint32(0, 0x02014b50, true);
+          dv.setUint16(4, 20, true);
+          dir.set(header.subarray(4), 6);
+          dv.setUint32(42, offset, true);
+          directory.push(dir, utf);
+          dirSize += 46 + utf.length;
+          offset += 30 + utf.length + f.size;
+        }
+        const end = new Uint8Array(22),
+          dv = new DataView(end.buffer);
+        dv.setUint32(0, 0x06054b50, true);
+        dv.setUint16(8, picks.length, true);
+        dv.setUint16(10, picks.length, true);
+        dv.setUint32(12, dirSize, true);
+        dv.setUint32(16, offset, true);
+        const link = node("a");
+        link.href = URL.createObjectURL(new Blob([...files, ...directory, end], { type: "application/zip" }));
+        link.download = "OpenImageQC-picks.zip";
+        document.body.append(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+      }
+      let packing=false;
+      $("quickZip").onclick=async()=>{
+        if(packing||running)return;
+        const picks=rows.filter(best);
+        if(!picks.length)return;
+        packing=true;
+        const btn=$("quickZip");
+        btn.disabled=true;
+        label(btn,t("packing"));
+        try{await writeZip(picks)}
+        catch(e){alert(t(e.message==="limit"?"zipLimit":"zipFail"))}
+        finally{
+          packing=false;
+          const n=rows.filter(best).length;
+          btn.disabled=!n;
+          label(btn,t("zip")+" · "+n);
+          $("pairdownload").disabled=!n;
+        }
+      };
+      $("pairdownload").onclick = async () => {
+        if(packing)return;
+        packing=true;
+        $("lightPair").disabled=$("portraitPair").disabled=true;
+        const btn = $("pairdownload");
+        btn.disabled = true;
+        btn.textContent = t("packing");
+        $("pairerror").hidden = true;
+        $("layoutMode").disabled =
+          $("paircontrols").inert =
+          $("pairgrid").inert =
+          $("pairrestore").disabled =
+            true;
+        try {
+          await writeZip(rows.filter(best));
+        } catch (e) {
+          $("pairerror").hidden = false;
+          $("pairerror").textContent = t(e.message === "limit" ? "zipLimit" : "zipFail");
+        } finally {
+          $("layoutMode").disabled =
+            $("paircontrols").inert =
+            $("pairgrid").inert =
+            $("pairrestore").disabled =
+              false;
+          packing=false;
+          $("lightPair").disabled=$("portraitPair").disabled=false;
+          $("quickZip").disabled=false;
+          label($("quickZip"),t("zip")+" · "+rows.filter(best).length);
+          btn.disabled = false;
+          btn.textContent = t("zip") + " · " + rows.filter(best).length;
+        }
+      };
+      function similar(a, b) {
+        if (a.sd < 5 || b.sd < 5 || Math.abs(Math.log(a.w / a.h / (b.w / b.h))) > 0.12) return false;
+        let bits = a.hash ^ b.hash;
+        for (let i = 0; i < 4; i++) {
+          if (!bits) return true;
+          bits &= bits - 1n;
+        }
+        return false;
+      }
+      function classify(r, i) {
+        if (r.auto === "ERROR") return;
+        r.issues = [];
+        r.match = "";
+        if (r.w * r.h < options.mp * 1e6) r.issues.push("small");
+        if (options.tone) {
+          if (r.sd < 5) r.issues.push("flat");
+          if (r.dark > 0.9) r.issues.push("dark");
+          if (r.light > 0.9) r.issues.push("light");
+        }
+        if (options.sim !== "off") {
+          let near;
+          for (let j = 0; j < i; j++) {
+            const prev = rows[j];
+            if (prev.auto === "ERROR") continue;
+            if (r.digest && r.digest === prev.digest) {
+              r.issues.push("same");
+              r.match = prev.name;
+              break;
+            }
+            if (options.sim === "near" && !near && similar(r, prev)) near = prev;
+          }
+          if (near && !r.match) {
+            r.issues.push("similar");
+            r.match = near.name;
+          }
+        }
+        r.auto = r.issues.length ? "REVIEW" : "GOOD";
+      }
+      const reason = (r) =>
+        r.issues.length
+          ? r.issues
+              .map(
+                (k) =>
+                  t(k) +
+                  (["same", "similar"].includes(k)
+                    ? " · " + r.match
+                    : k === "small"
+                      ? " (" + options.mp + " MP)"
+                      : ""),
+              )
+              .join("  /  ")
+          : t("clean");
+      function node(tag, cls = "", txt = "") {
+        const e = document.createElement(tag);
+        e.className = cls;
+        e.textContent = txt;
+        return e;
+      }
+      function badge(r) {
+        const s = statusOf(r),
+          b = node("span", "flag " + s, t(s));
+        if (r.override) b.title = t("manual");
+        return b;
+      }
+      function preview() {
+        const v = visible(),
+          r = selected,
+          idx = v.indexOf(r);
+        $("filename").textContent = r ? r.name : t("title");
+        $("filename").title = r?.name || "";
+        $("meta").textContent = r
+          ? (r.w ? r.w + " × " + r.h + "   ·   " + ((r.w * r.h) / 1e6).toFixed(2) + " MP   ·   " : "") +
+            (r.bytes / 1024 / 1024).toFixed(2) +
+            " MB"
+          : t("info");
+        $("position").textContent = v.length ? idx + 1 + " / " + v.length : "";
+        $("prev").disabled = idx <= 0;
+        $("next").disabled = idx < 0 || idx === v.length - 1;
+        const valid = !!r && r.auto !== "ERROR";
+        if (previewUrl) {
+          URL.revokeObjectURL(previewUrl);
+          previewUrl = "";
+        }
+        $("preview").hidden = $("larger").hidden = !valid;
+        $("empty").hidden = valid;
+        if (valid) {
+          previewUrl = URL.createObjectURL(r.file);
+          $("preview").src = previewUrl;
+          $("preview").alt = r.name;
+          $("preview").title = t("open");
+        } else {
+          $("preview").removeAttribute("src");
+          label($("empty"), r ? t("error") : t(rows.length ? "none" : "empty"));
+        }
+        $("decision").disabled = !valid;
+        $("decision").value = r?.override || "";
+        $("verdict").replaceChildren(r ? badge(r) : node("small", "", t("info")));
+        $("reason").textContent = r ? reason(r) : t("info");
+        if(r?.group && !running){
+          const d=explain(r);
+          $("reason").append(node('span','previewWhy',d.title+' · '+d.text));
+        }
+      }
+      // Native list scrolling handles the wheel, trackpad, touch and keyboard.
+      // Mirror the current scroll position without scrolling any outer container.
+      const queueList = $("list"),
+        rail = $("rail"),
+        handle = $("handle");
+      let grip = null;
+      function syncRail() {
+        const max = queueList.scrollHeight - queueList.clientHeight;
+        rail.hidden = max <= 0;
+        if (rail.hidden) return;
+        const height = rail.clientHeight;
+        const size = Math.min(
+          height,
+          Math.max(32, Math.round((height * queueList.clientHeight) / queueList.scrollHeight)),
+        );
+        const fraction = Math.min(1, Math.max(0, queueList.scrollTop / max));
+        handle.style.height = size + "px";
+        handle.style.transform = "translateY(" + (height - size) * fraction + "px)";
+      }
+      function revealRow(el) {
+        if (!el) return;
+        const row = el.getBoundingClientRect(),
+          box = queueList.getBoundingClientRect();
+        if (row.top < box.top) queueList.scrollTop += Math.floor(row.top - box.top);
+        else if (row.bottom > box.bottom) queueList.scrollTop += Math.ceil(row.bottom - box.bottom);
+        syncRail();
+      }
+      queueList.addEventListener("scroll", syncRail, { passive: true });
+      if (window.ResizeObserver) new ResizeObserver(syncRail).observe(queueList);
+      window.addEventListener("resize", syncRail);
+      function dragTo(event) {
+        if (!grip || event.pointerId !== grip.id) return;
+        const travel = rail.clientHeight - handle.offsetHeight;
+        if (travel <= 0) return;
+        const y = event.clientY - rail.getBoundingClientRect().top - grip.offset;
+        queueList.scrollTop =
+          (queueList.scrollHeight - queueList.clientHeight) * Math.max(0, Math.min(1, y / travel));
+        syncRail();
+      }
+      rail.addEventListener("pointerdown", (event) => {
+        if (event.button !== 0 || grip) return;
+        event.preventDefault();
+        const box = handle.getBoundingClientRect();
+        grip = {
+          id: event.pointerId,
+          offset: event.target === handle ? event.clientY - box.top : box.height / 2,
+        };
+        rail.setPointerCapture(event.pointerId);
+        rail.classList.add("drag");
+        dragTo(event);
+      });
+      rail.addEventListener("pointermove", dragTo);
+      rail.addEventListener("lostpointercapture", () => {
+        grip = null;
+        rail.classList.remove("drag");
+      });
+      rail.addEventListener(
+        "wheel",
+        (e) => {
+          if (e.ctrlKey || !e.deltaY) return;
+          e.preventDefault();
+          queueList.scrollTop +=
+            e.deltaY * (e.deltaMode === 1 ? 18 : e.deltaMode === 2 ? queueList.clientHeight : 1);
+        },
+        { passive: false },
+      );
+      function render(scroll = false) {
+        const has = !running && series.length > 0;
+        $("pairbutton").hidden = !has;
+        $("lightTools").hidden=!has;
+        $("lightMain").checked=preferBright; $("portraitMain").checked=preferPortrait;
+        const countPicked=rows.filter(best).length;
+        $("quickZip").disabled=!countPicked||packing;
+        label($("quickZip"),packing?t("packing"):t("zip")+" · "+countPicked);
+        $("showpicks").hidden = !has || !rows.some(best);
+        $("showpicks").textContent = "✓ " + t("chosen") + " · " + rows.filter(best).length;
+        $("showpicks").setAttribute("aria-pressed", String(filter === "picks"));
+        const v = visible();
+        if (!v.includes(selected)) selected = v[0] || null;
+        $("heading").textContent = t(demo ? "sample" : "batch") + " · " + rows.length;
+        $("tabs").replaceChildren();
+        for (const k of flags) {
+          const count = k === "all" ? rows.length : rows.filter((r) => statusOf(r) === k).length;
+          if ((k === "ERROR" || k === "BAD") && !count && filter !== k) continue;
+          const b = node("button", filter === k ? "active" : "", t(k));
+          b.append(node("b", "", String(count)));
+          b.setAttribute("aria-pressed", String(filter === k));
+          b.onclick = () => {
+            filter = k;
+            render(true);
+          };
+          $("tabs").append(b);
+        }
+        const fragment = document.createDocumentFragment();
+        for (const r of v) {
+          const b = node("button", "item" + (r === selected ? " selected" : ""));
+          b.setAttribute("aria-pressed", String(r === selected));
+          const img = node(r.thumb ? "img" : "span", "thumb");
+          if (r.thumb) {
+            img.alt = "";
+            img.src = r.thumb;
+            img.loading = "lazy";
+          }
+          const info = node("span", "info");
+          info.append(
+            node("span", "file", r.name),
+            node(
+              "small",
+              "",
+              r.w ? r.w + " × " + r.h + "  ·  " + ((r.w * r.h) / 1e6).toFixed(1) + " MP" : "—",
+            ),
+          );
+          if (best(r))
+            info.querySelector("small").prepend(node("span", "marked", "✓ " + t("chosen") + " · "));
+          b.append(img, info, badge(r));
+          b.title = r.name + " — " + reason(r);
+          b.onclick = () => selectRow(r);
+          fragment.append(b);
+        }
+        if (!v.length) fragment.append(node("div", "empty", t(rows.length ? "none" : "empty")));
+        $("list").replaceChildren(fragment);
+
+        $("summary").textContent = t("issues") + " · " + rows.filter((r) => r.auto !== "GOOD").length;
+        $("threshold").textContent = t("limit") + " " + options.mp + " MP   ·   " + t("info");
+        $("export").disabled = !rows.length || running;
+        $("reset").disabled = !rows.length || running;
+        for (const id of ["pick", "folder", "settings", "demo"]) $(id).disabled = running;
+        $("demo").hidden = running || demo;
+        $("stop").hidden = !running;
+        const notes = [];
+        if (skipped) notes.push(t("skip") + " · " + skipped);
+        if (!globalThis.crypto?.subtle && options.sim !== "off") notes.push(t("unavailable"));
+        $("notice").textContent = notes.join(" · ");
+        $("notice").hidden = !notes.length;
+        preview();
+        syncRail();
+        if (scroll) revealRow(queueList.querySelector(".selected"));
+      }
+      function selectRow(r) {
+        if (!r) return;
+        selected = r;
+        const list = $("list"),
+          old = list.querySelector(".selected"),
+          b = list.children[visible().indexOf(r)];
+        if (old) {
+          old.classList.remove("selected");
+          old.setAttribute("aria-pressed", "false");
+        }
+        if (b) {
+          b.classList.add("selected");
+          b.setAttribute("aria-pressed", "true");
+          revealRow(b);
+        }
+        preview();
+      }
+      function step(n) {
+        const v = visible();
+        selectRow(v[v.indexOf(selected) + n]);
+      }
+      function decide(val) {
+        if (!selected || selected.auto === "ERROR") return;
+        const prev = visible().indexOf(selected);
+        selected.override = val;
+        if (val === "BAD") delete selected.pairManual;
+        regroup();
+        if (!visible().includes(selected)) selected = visible()[prev] || visible().at(-1) || null;
+        render(true);
+        $("status").textContent = t("changed");
+      }
+      function reset() {
+        if (rows.length && !demo && !confirm(t("sure"))) return false;
+        rows = [];
+        series = [];
+        demo = false;
+        selected = null;
+        skipped = 0;
+        filter = "all";
+        $("status").textContent = "";
+        render();
+        return true;
+      }
+      async function scan(input, isDemo = false) {
+        if (running) return;
+        const files = Array.from(input).filter((f) => /\.(jpe?g|png|bmp|webp|avif)$/i.test(f.name));
+        skipped = input.length - files.length;
+        if (!files.length) {
+          render();
+          return;
+        }
+        if (demo !== isDemo) {
+          rows = [];
+          selected = null;
+        }
+        demo = isDemo;
+        filter = "all";
+        running = true;
+        stop = false;
+        const progress = $("progress");
+        progress.hidden = false;
+        progress.max = files.length;
+        progress.value = 0;
+        render();
+        let last = 0;
+        try {
+          for (const file of files) {
+            if (stop) break;
+            const r = await inspect(file, !isDemo && (files.length <= 4 || /_[0-3]\.[^.]+$/.test(file.name)));
+            classify(r, rows.length);
+            rows.push(r);
+            progress.value++;
+            $("status").textContent = t("wait") + " " + progress.value + " / " + files.length;
+            if (performance.now() - last > 700 && !$("zoom").open) {
+              render();
+              last = performance.now();
+            }
+          }
+        } finally {
+          running = false;
+          progress.hidden = true;
+          regroup();
+          render();
+          $("status").textContent = demo
+            ? ""
+            : t(stop ? "cancel" : "done") + " · " + progress.value + " / " + files.length;
+        }
+      }
+      function exportData(type) {
+        const records = rows.map((r) => ({
+          file: r.name,
+          width: r.w,
+          height: r.h,
+          bytes: r.bytes,
+          automatic: r.auto,
+          manual: r.override,
+          status: statusOf(r),
+          issues: r.issues.join("|"),
+          match: r.match || "",
+          notes: reason(r),
+          min_mp: options.mp,
+          duplicates: options.sim,
+          check_tone: options.tone,
+          brightness: r.frame ? Math.round(r.frame.mean) : "",
+          contrast: r.frame ? Math.round(r.sd) : "",
+          visual_score: r.frame ? Math.round(r.frame.score) : "",
+          series_pick: r.recommend || "",
+          shortlisted: best(r),
+          layout_priority: useLayout,
+          prefer_brighter: preferBright,
+          prefer_portrait: preferPortrait,
+          portrait_adjustment:r.portraitRank?+portraitDelta(r).toFixed(2):"",
+          facial_light_adjustment:r.portraitRank?+r.portraitRank.soft.toFixed(2):"",
+          expression_adjustment:r.portraitRank?.compareMouth?+r.portraitRank.mood.toFixed(2):"",
+          midtone_level: r.lightRank?+r.lightRank.level.toFixed(2):"",
+          brightness_deduction: r.lightRank?+lightLoss(r).toFixed(2):"",
+          subject_side: r.comp ? getSide(r) : "",
+          subject_source: r.sideEdit ? "manual" : r.comp?.person ? "person" : r.comp ? "visual" : "",
+          facing: r.comp ? getLook(r) : "",
+          facing_source: r.lookEdit ? "manual" : r.comp?.source || "",
+          copy_space: r.comp?.copy || "",
+          shot_size: r.comp?.shot === "closeShot" ? "close" : r.comp?.shot || "",
+          selection_reason: r.recommend === 1 ? "lead" : r.choice || "",
+          pick_override: r.pairManual ?? "",
+          selection_explanation: r.group ? explanationReport(r) : "",
+          adjusted_score: r.frame && r.auto!=="ERROR" ? +quality(r).toFixed(2) : "",
+          demo,
+        }));
+        function quote(x) {
+          let s = String(x);
+          if (/^\s*[=+@-]/.test(s)) s = "'" + s;
+          return '"' + s.replaceAll('"', '""') + '"';
+        }
+        const data =
+          type === "json"
+            ? JSON.stringify(records, null, 2)
+            : "\ufeff" +
+              [Object.keys(records[0]), ...records.map((r) => Object.values(r))]
+                .map((row) => row.map(quote).join(","))
+                .join("\r\n");
+        const a = node("a");
+        a.href = URL.createObjectURL(
+          new Blob([data], { type: type === "csv" ? "text/csv;charset=utf-8" : "application/json" }),
+        );
+        a.download =
+          "OpenImageQC_" + (demo ? "demo_" : "") + new Date().toISOString().slice(0, 10) + "." + type;
+        document.body.append(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+        $("downloads").close();
+      }
+      // Deterministic reference patterns for aspect ratio, luminance, contrast and duplicate checks.
+      function pattern(n) {
+        const w = n === 2 ? 960 : 2700,
+          h = (w * 2) / 3,
+          c = canvas(w, h),
+          g = c.getContext("2d");
+        g.scale(w / 900, h / 600);
+        const palettes = [
+          ["#364879", "#f5916a", "#ffe093", "#fff4bd", "#ca6053", "#8e435d", "#473d64", "#162c4d", "#0d2332"],
+          ["#ade1e8", "#edfae1", "#d6e5bb", "#ffffff", "#7cac91", "#3a857f", "#185967", "#0b3848", "#082836"],
+          ["#a74635", "#ed7856", "#ffd99b", "#ffdba6", "#af392e", "#7c2929", "#581d30", "#37172b", "#271428"],
+          ["#c5c6c6", "#c7c7c8", "#c7c7c7", "#cacaca", "#c7c7c7", "#c5c5c5", "#c6c6c6", "#c7c7c7", "#c8c8c8"],
+          ["#1a273a", "#408eae", "#eab5aa", "#ffd6b5", "#377ba0", "#225a83", "#244367", "#1b3353", "#111c33"],
+        ];
+        const pal = palettes[n],
+          grad = g.createLinearGradient(0, 0, 0, 395);
+        grad.addColorStop(0, pal[0]);
+        grad.addColorStop(0.76, pal[1]);
+        grad.addColorStop(1, pal[2]);
+        g.fillStyle = grad;
+        g.fillRect(0, 0, 900, 600);
+        g.fillStyle = pal[3];
+        g.beginPath();
+        g.arc(
+          [598, 290, 450, 700, 400][n],
+          [233, 200, 290, 220, 150][n],
+          [109, 72, 187, 94, 58][n],
+          0,
+          Math.PI * 2,
+        );
+        g.fill();
+        for (let j = 0; j < 5; j++) {
+          g.beginPath();
+          g.moveTo(-2, 610);
+          for (let x = -2; x <= 902; x++) {
+            const phase = 2.2 * j + n * 1.013;
+            let y =
+              315 +
+              j * 62 +
+              62 * Math.sin(x / 178 + phase) +
+              24 * Math.cos(x / 78 + j * 1.7 + n) +
+              9 * Math.sin(x / 41 + phase);
+            if (n === 1 || n === 4)
+              y += 32 * Math.asin(Math.sin(x / 48 + phase)) + 0.95 * Math.sin(x * 0.45) + 4 * Math.cos(x / 6);
+            if (n === 2) y = 320 + j * 62 + 45 * Math.cos(x / 89 + phase);
+            g.lineTo(x, y);
+          }
+          g.lineTo(902, 610);
+          g.closePath();
+          g.fillStyle = pal[j + 4];
+          g.fill();
+        }
+        let seed = 881 + n;
+        const pixels = g.getImageData(0, 0, w, h),
+          arr = pixels.data;
+        for (let i = 0; i < arr.length; i += 4) {
+          seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+          const noise = (seed / 4294967296 - 0.5) * (n === 3 ? 1 : 14);
+          for (let k = 0; k < 3; k++) arr[i + k] += noise;
+        }
+        g.putImageData(pixels, 0, 0);
+        return new Promise((resolve) =>
+          c.toBlob(
+            (blob) =>
+              resolve(
+                new File(
+                  [blob],
+                  ["Dunes.jpg", "Evergreen.jpg", "Terracotta.jpg", "Mist.jpg", "Blue_hour.jpg"][n],
+                  { type: "image/jpeg" },
+                ),
+              ),
+            "image/jpeg",
+            0.89,
+          ),
+        );
+      }
+      async function samples() {
+        if (!reset()) return;
+        $("status").textContent = t("busy");
+        running = true;
+        render();
+        const files = [];
+        for (let i = 0; i < 5; i++) files.push(await pattern(i));
+        files.splice(4, 0, new File([files[0]], "Dunes_copy.jpg", { type: "image/jpeg" }));
+        running = false;
+        await scan(files, true);
+      }
+      $("lang").onclick = () => {
+        lang = 1 - lang;
+        translate();
+        render();
+        $("status").textContent = "";
+      };
+      $("prev").onclick = () => step(-1);
+      $("next").onclick = () => step(1);
+      $("decision").onchange = (e) => decide(e.target.value);
+      $("reset").onclick = reset;
+      $("stop").onclick = () => {
+        stop = true;
+      };
+      $("demo").onclick = samples;
+      $("pick").onclick = () => $("files").click();
+      $("folder").onclick = () => $("directory").click();
+      for (const id of ["directory", "files"])
+        $(id).onchange = (e) => {
+          const files = Array.from(e.target.files);
+          e.target.value = "";
+          scan(files);
+        };
+      $("export").onclick = () => $("downloads").showModal();
+      $("close").onclick = () => $("downloads").close();
+      $("csv").onclick = () => exportData("csv");
+      $("json").onclick = () => exportData("json");
+      $("settings").onclick = () => {
+        $("mp").value = String(options.mp);
+        $("sim").value = options.sim;
+        $("tone").checked = options.tone;
+        $("options").returnValue = "";
+        $("options").showModal();
+      };
+      $("options").onclose = () => {
+        if ($("options").returnValue !== "save") return;
+        options = { mp: Number($("mp").value), sim: $("sim").value, tone: $("tone").checked };
+        rows.forEach(classify);
+        regroup();
+        filter = "all";
+        render(true);
+      };
+      $("larger").onclick = $("preview").onclick = () => {
+        if (!previewUrl) return;
+        $("big").src = previewUrl;
+        $("big").alt = selected.name;
+        $("big").className = "fit";
+        $("zoom").showModal();
+      };
+      $("big").onclick = (e) => {
+        const b = e.currentTarget,
+          box = b.getBoundingClientRect(),
+          x = (e.clientX - box.left) / box.width,
+          y = (e.clientY - box.top) / box.height;
+        if (!b.classList.toggle("fit")) {
+          b.parentElement.scrollLeft = x * b.naturalWidth - b.parentElement.clientWidth / 2;
+          b.parentElement.scrollTop = y * b.naturalHeight - b.parentElement.clientHeight / 2;
+        }
+      };
+      $("unzoom").onclick = () => $("zoom").close();
+      $("zoom").onclose = () => {
+        if ($("pairs").open) URL.revokeObjectURL($("big").src);
+        $("big").removeAttribute("src");
+      };
+      document.addEventListener("keydown", (e) => {
+        if (
+          e.ctrlKey ||
+          e.altKey ||
+          e.metaKey ||
+          document.querySelector("dialog[open]") ||
+          e.target.matches("input,select")
+        )
+          return;
+        if (e.key === "ArrowRight") step(1);
+        else if (e.key === "ArrowLeft") step(-1);
+        else if (["1", "2", "3"].includes(e.key)) decide(["", "GOOD", "REVIEW", "BAD"][Number(e.key)]);
+        else return;
+        e.preventDefault();
+      });
+      window.ondragover = (e) => {
+        e.preventDefault();
+        if (!running && !document.querySelector("dialog[open]")) $("drop").hidden = false;
+      };
+      window.ondragleave = (e) => {
+        if (!e.relatedTarget) $("drop").hidden = true;
+      };
+      window.ondrop = (e) => {
+        e.preventDefault();
+        $("drop").hidden = true;
+        if (!document.querySelector("dialog[open]")) scan(e.dataTransfer.files);
+      };
+      translate();
+      samples();
+    </script>
+  </body>
+</html>
